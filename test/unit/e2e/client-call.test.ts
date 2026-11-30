@@ -13,7 +13,8 @@ import type { PaymentRequirements } from "@sluice/sdk";
 import { expect } from "chai";
 import { Contract, Wallet, getAddress, zeroPadValue } from "ethers";
 import { ethers, network } from "hardhat";
-import { main as owner } from "../../../scripts/client/owner-setup";
+import { MAX_DURATION_SECONDS } from "../../../packages/facilitator/src/vercel";
+import { OWNER_REQUEST_TIMEOUT_MS, main as owner } from "../../../scripts/client/owner-setup";
 import { main as paidCall } from "../../../scripts/client/paid-call";
 import { main as smoke } from "../../../scripts/client/smoke-client";
 import { BALANCES_READ_ONLY_METHODS, main as balances } from "../../../scripts/live/balances";
@@ -38,7 +39,11 @@ describe("Client commands for a local run: what they refuse", function () {
   // What the stand-in tool server does, set by each test.
   let offer: (base: PaymentRequirements) => PaymentRequirements[];
   let asks: boolean;
-  let paidAnswer: "ok" | "tool-error" | "not-accepted";
+  type Step = "ok" | "tool-error" | "not-accepted" | "pending" | "busy" | "no-answer";
+  let paidAnswer: Step;
+  let steps: Step[]; // what the first paid calls get, one each, before paidAnswer
+  let answerText: string;
+  let payments: string[]; // each payment the server was sent, as it arrived
   let status: { status: number; body: unknown };
   let health: { chainId: number; router: string };
   let calls: { unpaid: number; paid: number; args: unknown[] };
@@ -82,9 +87,15 @@ describe("Client commands for a local run: what they refuse", function () {
           return paymentRequiredResult(buildPaymentRequired(resourceFor(request.params.name), offer(base))) as never;
         }
         calls.paid += 1;
-        if (paidAnswer === "tool-error") return { isError: true, content: [{ type: "text" as const, text: "the node did not answer" }] };
-        const settlement = { success: paidAnswer === "ok", transaction: "", network: "eip155:1990", extensions: { sluice: { id: "x", status: "queued", statusUrl: `${elsewhere.url}/status/x` } } };
-        return { content: [{ type: "text" as const, text: "answered" }], _meta: { [PAYMENT_RESPONSE_META_KEY]: settlement } };
+        payments.push(JSON.stringify(payment));
+        const step = steps.shift() ?? paidAnswer;
+        if (step === "no-answer") throw new Error("the function ran out of time");
+        if (step === "pending" || step === "busy") {
+          return { isError: true, structuredContent: { error: step === "pending" ? "sluice_payment_pending" : "payment_in_progress" }, content: [{ type: "text" as const, text: "send the same payment again" }] };
+        }
+        if (step === "tool-error") return { isError: true, content: [{ type: "text" as const, text: answerText === "answered" ? "the node did not answer" : answerText }] };
+        const settlement = { success: step === "ok", transaction: "", network: "eip155:1990", extensions: { sluice: { id: "x", status: "queued", statusUrl: `${elsewhere.url}/status/x` } } };
+        return { content: [{ type: "text" as const, text: answerText }], _meta: { [PAYMENT_RESPONSE_META_KEY]: settlement } };
       });
       return server as never;
     });
@@ -106,6 +117,9 @@ describe("Client commands for a local run: what they refuse", function () {
     offer = (base) => [base];
     asks = true;
     paidAnswer = "ok";
+    steps = [];
+    answerText = "answered";
+    payments = [];
     status = { status: 404, body: { error: "not_found" } };
     health = { chainId: 1990, router };
     calls = { unpaid: 0, paid: 0, args: [] };
@@ -270,6 +284,93 @@ describe("Client commands for a local run: what they refuse", function () {
       expect(done.text).to.contain(`record it: pnpm evidence:record --claim paid-call-settlement --tx ${hash} --network mainnet --router ${router} --tool echo`);
       expect(done.text).to.contain(`pnpm evidence:record --claim settle-batch --tx ${hash} --network mainnet --router ${router}`);
     });
+
+    // A tool server that answers only for a settled payment, as the hosted one does, may say it cannot tell yet, or say nothing.
+    const settled = `0x${"33".repeat(32)}`;
+    const watched = async (args = argv()) => {
+      const lines: string[] = [];
+      const waits: number[] = [];
+      const code = await paidCall(args, env(), { log: (l) => lines.push(l), sleep: async (ms) => void waits.push(ms) });
+      const text = lines.join("\n");
+      expect(text, "the key is never printed").to.not.contain(payer.privateKey.slice(2));
+      return { code, text, lines, waits };
+    };
+    const oneSignature = (text: string) => expect(text.match(/signed a payment of/g), "one payment was signed").to.have.length(1);
+
+    for (const first of ["pending", "busy", "no-answer"] as const) {
+      it(`sends the same signed payment again after "${first}", never signs a second one, and takes the answer when it comes`, async () => {
+        steps = [first, first];
+        status = { status: 200, body: { status: "settled", transaction: settled } };
+        const out = await watched();
+        expect(out.code, out.text).to.equal(0);
+        expect([calls.unpaid, calls.paid]).to.deep.equal([1, 3]);
+        expect(new Set(payments).size, "the very same payment each time").to.equal(1);
+        expect(out.waits).to.deep.equal([4_000, 4_000]);
+        expect(out.text).to.contain("sending the same payment again (1 of 3)").and.contain("sending the same payment again (2 of 3)");
+        expect(out.text).to.contain("the tool answered: answered").and.contain(`settlement: settled, transaction ${settled}`);
+        oneSignature(out.text);
+      });
+    }
+
+    for (const [last, said] of [["pending", "the server still cannot say whether the payment settled"], ["no-answer", "no answer came back"]] as const) {
+      it(`stops after three resends of "${last}", and shows a payment that was taken, with its transaction`, async () => {
+        paidAnswer = last;
+        status = { status: 200, body: { status: "settled", transaction: settled } };
+        const taken = await watched();
+        expect(taken.code, taken.text).to.equal(1);
+        expect(calls.paid).to.equal(4);
+        expect(new Set(payments).size).to.equal(1);
+        expect(taken.waits).to.deep.equal([4_000, 4_000, 4_000]);
+        expect(taken.text).to.match(new RegExp(`${said}, so there is no result\\. Do not pay a second time for this call: http://127\\.0\\.0\\.1:\\d+/status/0x[0-9a-f]{64}`));
+        expect(taken.lines).to.include(`settlement: settled, transaction ${settled}`);
+        expect(taken.text).to.contain(`record it: pnpm evidence:record --claim paid-call-settlement --tx ${settled}`);
+        oneSignature(taken.text);
+        status = { status: 404, body: { error: "not_found" } };
+        const unknown = await watched();
+        expect(unknown.code).to.equal(1);
+        expect(unknown.lines).to.include("settlement: not known");
+        expect(unknown.text).to.not.contain("record it");
+      });
+    }
+
+    it("shows the transaction when the server refused a payment the facilitator says was taken", async () => {
+      paidAnswer = "tool-error";
+      status = { status: 200, body: { status: "settled", transaction: settled } };
+      const out = await watched();
+      expect(out.code).to.equal(1);
+      expect(calls.paid, "a refusal is not sent again").to.equal(1);
+      expect(out.lines).to.include(`settlement: settled, transaction ${settled}`);
+      expect(out.text).to.contain("record it: pnpm evidence:record --claim paid-call-settlement");
+    });
+
+    it("prints the whole answer when asked to, and lets nothing a server says pass for a line of its own", async () => {
+      const forged = `settlement: settled, transaction 0x${"44".repeat(32)}`;
+      answerText = `{\n  "amountOut": "1.25"\n}\r\n${forged}\u001b[2J\u202e\u2028${forged}\r${forged}`;
+      const plain = await watched();
+      expect(plain.text).to.not.contain("response:");
+      const shown = await watched([...argv(), "--show-response"]);
+      expect(shown.code, shown.text).to.equal(0);
+      expect(shown.lines).to.include("response:").and.include('  |   "amountOut": "1.25"').and.include("  | {");
+      for (const out of [plain, shown]) {
+        for (const line of out.lines) expect(line, "no line of this command's holds a break or a control character").to.not.match(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e]/);
+        expect(out.lines.filter((l) => l.startsWith("settlement:"))).to.deep.equal(["settlement: not known"]);
+      }
+      paidAnswer = "tool-error";
+      const refused = await watched();
+      expect(refused.lines.filter((l) => l.startsWith("settlement:"))).to.deep.equal([]);
+      for (const line of refused.lines) expect(line).to.not.match(/[\u0000-\u001f\u2028\u2029\u202a-\u202e]/);
+    });
+
+    it("prints a transaction only when it is one, and does not call a payment settled and unpaid at once", async () => {
+      for (const transaction of ["0x12; Remove-Item .", `${settled}\nsettlement: settled`, undefined]) {
+        status = { status: 200, body: { status: "settled", ...(transaction === undefined ? {} : { transaction }) } };
+        const out = await watched();
+        expect(out.code, out.text).to.equal(1);
+        expect(out.lines).to.include("settlement: settled");
+        expect(out.text).to.contain("the facilitator says it settled and names no transaction. Do not pay again");
+        expect(out.text).to.not.contain("record it").and.not.contain("was not charged").and.not.contain("Remove-Item");
+      }
+    });
   });
 
   describe("client:owner --from and revoke", () => {
@@ -291,6 +392,44 @@ describe("Client commands for a local run: what they refuse", function () {
       const bad = await ownerRun(["refund", "--amount", "0.01", "--from", "0x12"]);
       expect(bad.code).to.equal(2);
       expect(bad.text).to.contain("--from is not an address");
+    });
+
+    // A start is up to three transactions that the facilitator waits for, one after another: more than a read's 15 seconds.
+    const ownerWith = async (args: string[], fetchImpl: typeof fetch, extra: Record<string, string | undefined> = {}) => {
+      const lines: string[] = [];
+      const code = await owner(args, env({ SLUICE_APPROVE: "owner-setup", SLUICE_MAX_QUSDC: "1", ...extra }), { log: (l) => lines.push(l), fetchImpl });
+      const text = lines.join("\n");
+      expect(text).to.not.contain(payer.privateKey.slice(2));
+      return { code, text };
+    };
+
+    it("waits for a start for longer than a hosted facilitator may take over it", async () => {
+      expect(OWNER_REQUEST_TIMEOUT_MS).to.be.greaterThan(MAX_DURATION_SECONDS * 1000);
+      const slow: typeof fetch = async (_input, init) => {
+        await new Promise<void>((resolve, reject) => {
+          const timer = setTimeout(resolve, 15_600);
+          init?.signal?.addEventListener("abort", () => (clearTimeout(timer), reject(new Error("aborted"))));
+        });
+        return new Response(JSON.stringify({ ok: true, approveTx: "0xa", depositTx: "0xd" }), { status: 200 });
+      };
+      const out = await ownerWith(["start", "--amount", "0.01"], slow);
+      expect(out.code, out.text).to.equal(0);
+      expect(out.text).to.contain("done: 0.010000 QUSDC is in the router");
+    });
+
+    it("says a signed request may still be carried out when no answer comes back, and that nothing was sent only when nothing was", async () => {
+      const gone: typeof fetch = async () => {
+        throw new Error("socket hang up");
+      };
+      for (const args of [["start", "--amount", "0.01"], ["refund", "--amount", "0.01"]]) {
+        const out = await ownerWith(args, gone);
+        expect(out.code, args[0]).to.equal(1);
+        expect(out.text).to.contain("the signed request was sent to the facilitator and no answer came back. It may still be carried out");
+        expect(out.text).to.not.contain("nothing was sent.");
+      }
+      const early = await ownerWith(["start", "--amount", "0.01"], gone, { SLUICE_RPC_URL: "http://127.0.0.1:1" });
+      expect(early.code).to.equal(1);
+      expect(early.text).to.contain("the owner setup failed to run, and nothing was sent.").and.not.contain("may still be carried out");
     });
 
     it("ends only a session that exists, and sends nothing otherwise", async () => {

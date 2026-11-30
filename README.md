@@ -2,7 +2,7 @@
 
 <p align="center"><img src="design/screenshots/sluice-landing.png" alt="The Sluice landing page" width="100%"></p>
 
-Payment middleware that lets MCP builders get paid, with an MCP-compatible wallet so AI agents can pay for the tools and services they use. Agents pay per request on QIE using HTTP 402-style payments, in QUSDC, with no manual subscriptions or API keys. This repository holds an SDK for MCP servers, a facilitator, a payment proxy and a wallet MCP for agents, the contracts behind them, a web app, a written spec, and the tooling that checks every public claim against the chain. It has been tested on a local copy of QIE mainnet. The contracts are deployed on QIE mainnet, and [the evidence file](docs/EVIDENCE.md) holds rows for the deployment, the router's source, a deposit, a start with no QIE, three paid calls settled in batches, two withdrawals and a refund. All of it is founder-run, and all of those rows are about the project's own wallets: 0 paid calls by anyone outside the project. It holds no row for a hosted service. The web app is written for real use on QIE (chain 1990, real QUSDC): its demo opens on a real payment from your own wallet, and the simulation is a separate tab that says it is one. Until it is given the contract addresses, a facilitator and a tool server, it says what is missing and shows nothing in their place.
+Payment middleware that lets MCP builders get paid, with an MCP-compatible wallet so AI agents can pay for the tools and services they use. Agents pay per request on QIE using HTTP 402-style payments, in QUSDC, with no manual subscriptions or API keys. This repository holds an SDK for MCP servers, a facilitator, a payment proxy and a wallet MCP for agents, the contracts behind them, a web app, a written spec, and the tooling that checks every public claim against the chain. It has been tested on a local copy of QIE mainnet. The contracts are deployed on QIE mainnet, and [the evidence file](docs/EVIDENCE.md) holds rows for the deployment, the router's source, a deposit, a start with no QIE, four paid calls settled, two withdrawals and a refund. All of it is founder-run, and all of those rows are about the project's own wallets: 0 paid calls by anyone outside the project. The latest call went through the hosted facilitator and tool server; its row shows the settlement, not which server took the call. The web app is written for real use on QIE (chain 1990, real QUSDC): its demo opens on a real payment from your own wallet, and the simulation is a separate tab that says it is one. Until it is given the contract addresses, a facilitator and a tool server, it says what is missing and shows nothing in their place.
 
 ## Contents
 
@@ -18,6 +18,7 @@ Payment middleware that lets MCP builders get paid, with an MCP-compatible walle
 - [What the owner can and cannot do](#what-the-owner-can-and-cannot-do)
 - [What QIE provides](#what-qie-provides)
 - [How this differs](#how-this-differs)
+- [Live deployment](#live-deployment)
 - [Current status](#current-status)
 - [Evidence](#evidence)
 - [Safety and tests](#safety-and-tests)
@@ -236,7 +237,7 @@ One power sits outside Sluice. QUSDC's own admin can give itself the right to bu
 | QUSDC | The token that is deposited, settled and withdrawn. Token `0x3F43DA82eC9A4f5285F10FaF1F26EcA7319E5DA5`, 6 decimals, no permit. | Used in the fork tests, and in the founder-run mainnet rows. |
 | QIE mainnet (chain 1990) | Where the contracts run. Shanghai EVM level. | The contracts are deployed. The rows are in [Evidence](#evidence). |
 | QIEDEX | The example `dex_quote` tool reads its pool and router. | Read in the fork tests. |
-| Relayers | The facilitator is a relayer: it submits signed requests and pays the gas, inside caps. | Built and tested on a fork. Founder-run mainnet rows show a start with no QIE after a top-up from another address, and settlements submitted by someone other than the payer, the payee and the signer. Nothing shows a hosted relayer. |
+| Relayers | The facilitator is a relayer: it submits signed requests and pays the gas, inside caps. | Built and tested on a fork. Founder-run mainnet rows show a start with no QIE after a top-up from another address, and settlements submitted by someone other than the payer, the payee and the signer. No row can show whether a hosted relayer sent a transaction. |
 | QIE ID names | A `.qie` payee would show a name instead of an address. | Not used. No documented on-chain read was found, so names are not resolved. |
 | QIE Wallet | The official QIE Wallet MCP is read-only and does not sign. Sluice's wallet MCP is a separate program. | Not integrated. |
 
@@ -254,6 +255,28 @@ This section uses only what [docs/PREBUILD-VERIFICATION.md](docs/PREBUILD-VERIFI
 | QIE Wallet MCP (official) | Read-only, six tools, no sign-in, "does not sign or send transactions". | Sluice's proxy pays with a session key inside a budget. Sluice's wallet MCP has no signing tool either. | Whether QIE will add payment tooling. QIE has announced none. |
 | x402 `batch-settlement` and `exact` | `batch-settlement` is a scheme seen in Coinbase's Bazaar with 312 accepts entries. None of the 49 networks listed there is QIE. x402's published contracts cannot run on QIE: QUSDC has no permit or EIP-3009 and QIE has no Permit2. | Sluice's scheme, `sluice-intent`, is an independent scheme, not an official x402 one. It uses a prepaid balance in a router and a signed intent, and it batches settlement. It follows the x402 MCP message format. | How `batch-settlement` works inside. Not examined. |
 | Vercel `x402-mcp` and Cloudflare Agents SDK `paidTool` | A USD price per call, on Base. Adoption numbers: could not be checked. | Sluice's `paidTool` prices in QUSDC on QIE and uses the same wire shape. | Their usage. |
+
+## Live deployment
+
+| Part | Address |
+| --- | --- |
+| Web app | <https://sluice-psi.vercel.app> |
+| Facilitator | <https://sluice-facilitator.vercel.app> |
+| Tool server | <https://sluice-tools.vercel.app> |
+
+The web app's Vercel project is named `sluice`, and its production alias is `sluice-psi.vercel.app`. Use that exact address: other `vercel.app` addresses that look like it are not this project.
+
+Check the services from your own computer. It is read-only:
+
+```powershell
+pnpm live:hostcheck --facilitator https://sluice-facilitator.vercel.app --tools https://sluice-tools.vercel.app --origin https://sluice-psi.vercel.app --router 0xf6F4C1Cc954B1798d134750438ada58768978716
+```
+
+On 2026-11-30 at 12:31 UTC it reported 22 passed, 0 failed and 2 warnings: the relayer held about 0.099 QIE, under its low-balance threshold of 0.1.
+
+**Current limits: Vercel's Hobby plan, Upstash's free plan and a relayer with a daily cap.** Hobby is for non-commercial use. Together they allow about 50 to 160 paid calls a day. That is an estimate, set mostly by the database's allowance of commands, worked out from [stated assumptions](docs/HOSTING-VERCEL.md#the-free-plans-daily-commands-estimated) and counts taken on a stand-in. It was not measured on the platform. On 2026-11-30 the facilitator reported a daily budget of 0.1 QIE for the relayer.
+
+"Live" in this heading means that the three are deployed and answering. It is not the status of that name in the table below, which no surface has. A host check reads `/health` at one moment, and no row of `docs/EVIDENCE.md` can show that a payment went through these services: a row shows a transaction, not which server took the call. [docs/HOSTED-PAID-CALL.md](docs/HOSTED-PAID-CALL.md) makes one paid call through them. One was made on 2026-11-30 between the project's own wallets: see [Evidence](#evidence).
 
 ## Current status
 
@@ -275,10 +298,9 @@ This section uses only what [docs/PREBUILD-VERIFICATION.md](docs/PREBUILD-VERIFI
 | Use from Claude Code and Cursor | Coming soon | — |
 | Deployment to QIE testnet | Coming soon | — |
 | Web app: builder and payer read paths, deposit, withdraw and agent keys, with the real QUSDC | Tested on a fork | `test/fork/web.fork.test.ts` |
-| Web app: deployment to a host | Coming soon | — |
 | QIE ID names | Coming soon | — |
 
-The web app's live demo, history, status and operations pages are tested against a local chain with throwaway keys and are not in the table, because none of that is a fork or mainnet run. A surface is marked Live only when `docs/EVIDENCE.md` holds a verified mainnet row for it. The recorded mainnet rows are for the deployment, the router's source, a deposit, a start with no QIE, three paid-call settlements and their batches, two withdrawals and a refund (see Evidence), all about the project's own wallets, and none of the surfaces in this table is marked Live yet. The deployment to QIE mainnet is not a row of this table. The evidence file records it with a `Deployed` row, which on its own does not show that any surface above works there. "Tested on a fork" means a test ran it against a local copy of QIE mainnet. The proxy's and the wallet MCP's own programs were also run as separate processes on a local chain, and no real MCP client such as Claude Code or Cursor was used.
+The web app's live demo, history, status and operations pages are tested against a local chain with throwaway keys and are not in the table, because none of that is a fork or mainnet run. A surface is marked Live only when `docs/EVIDENCE.md` holds a verified mainnet row for it. The recorded mainnet rows are for the deployment, the router's source, a deposit, a start with no QIE, four paid-call settlements and the batches of three of them, two withdrawals and a refund (see Evidence), all about the project's own wallets, and none of the surfaces in this table is marked Live yet. The deployment to QIE mainnet is not a row of this table. The evidence file records it with a `Deployed` row, which on its own does not show that any surface above works there. The deployment of the web app and the two services to Vercel is not a row either: see [Live deployment](#live-deployment). "Tested on a fork" means a test ran it against a local copy of QIE mainnet. The proxy's and the wallet MCP's own programs were also run as separate processes on a local chain, and no real MCP client such as Claude Code or Cursor was used.
 
 ## Evidence
 
@@ -288,7 +310,7 @@ The web app's live demo, history, status and operations pages are tested against
 
 `pnpm evidence:summary` counts paid calls from the router's `Settled` events and prints the distinct payers and builders behind them, and the recorded rows by claim type. It leaves out any payment where a wallet on the published, versioned list [docs/founder-wallets.json](docs/founder-wallets.json) is the payer, the payee or the signer, and a test pins that filter. The list is at version 2 and holds 6 wallets: the mainnet deployer, relayer, owner and fee recipient, and the payer and the builder of [the local mainnet run](docs/LOCAL-MAINNET-RUN.md). The web app's evidence page counts paid calls through the same filter, and every count of evidence rows on its pages says how many are about listed wallets.
 
-Verified rows in docs/EVIDENCE.md: mainnet 13, testnet 0. Of the mainnet rows, 13 are about wallets on that list, by the address in their Who column, so none of those is counted as use by anyone else.
+Verified rows in docs/EVIDENCE.md: mainnet 14, testnet 0. Of the mainnet rows, 14 are about wallets on that list, by the address in their Who column, so none of those is counted as use by anyone else.
 
 What the mainnet rows show. All of it is founder-run:
 
@@ -297,17 +319,20 @@ What the mainnet rows show. All of it is founder-run:
 | The router's deployment, and the explorer showing verified source for the router | — | `deploy`, `verify-link` |
 | The deployer's deposit, and the deployer's withdrawal | 0.300000 in, 0.148500 out | `deposit`, `withdraw` |
 | A start with no QIE: the payer held 0 QIE, was sent a top-up by the relayer ([`0x00a0eb2a28fe81f23c2de97bc45e0f72de85624fc8ac33abab8749cc929baccc`](https://mainnet.qie.digital/tx/0x00a0eb2a28fe81f23c2de97bc45e0f72de85624fc8ac33abab8749cc929baccc)) and signed the deposit ([`0x9d97b7f9a0ac03bd5af597f7182e536afdc44326f9e3dcd20a14e4e6c47ab3da`](https://mainnet.qie.digital/tx/0x9d97b7f9a0ac03bd5af597f7182e536afdc44326f9e3dcd20a14e4e6c47ab3da)) | 0.020000 | `relayed-start` |
-| Three paid calls settled, for `dex_quote`, `contract_lookup` and `token_risk_check` | 0.002, 0.005 and 0.010 | a `paid-call-settlement` and a `settle-batch` for each |
+| Paid calls settled on 2026-11-26, one each for `dex_quote`, `contract_lookup` and `token_risk_check` | 0.002, 0.005 and 0.010 | a `paid-call-settlement` and a `settle-batch` for each |
 | The builder's withdrawal ([`0x4f6368b5d4c86878752742419c5a8506956afd724f3d713c570cb3f6146f8d70`](https://mainnet.qie.digital/tx/0x4f6368b5d4c86878752742419c5a8506956afd724f3d713c570cb3f6146f8d70)) | 0.016830 | `withdraw` |
 | The payer's refund ([`0x5346fd1986303059cfa143854eb57c27b60679575d2b497b0937ba8f23eba67d`](https://mainnet.qie.digital/tx/0x5346fd1986303059cfa143854eb57c27b60679575d2b497b0937ba8f23eba67d)) | 0.003000 | `refund` |
+| A paid `dex_quote` call settled on 2026-11-30, made through the hosted facilitator and tool server ([`0x084cb6fc8ae736edaca183bdbaa1917335e4de63b0d67ab5950229efb83b6873`](https://mainnet.qie.digital/tx/0x084cb6fc8ae736edaca183bdbaa1917335e4de63b0d67ab5950229efb83b6873)) | 0.002000 | `paid-call-settlement` |
 
-None of this is outside use. `pnpm evidence:summary`, run on 2026-11-26 with the router and its deployment block, counted 0 outside paid calls, 0 distinct outside payers and 0 distinct outside builders: every wallet in this run is on the founder list. A paid-call row shows that a signed payment settled for a tool id. It does not show that a tool ran, that an MCP application or a real wallet signed it, or that anyone else took part.
+None of this is outside use. `pnpm evidence:summary`, run on 2026-11-30 with the router and its deployment block, counted 0 outside paid calls, 0 distinct outside payers and 0 distinct outside builders: it left out every `Settled` event it found, because a founder wallet is in each. A paid-call row shows that a signed payment settled for a tool id. It does not show that a tool ran, that an MCP application or a real wallet signed it, or that anyone else took part.
+
+**The call of 2026-11-30.** It went through the hosted services ([Live deployment](#live-deployment)) between the project's own payer and builder wallets. It is a founder-wallet call on the hosted stack, so it is not counted as outside usage, and outside payers are still 0. Its `paid-call-settlement` row shows that the payment settled. The tool's response was shown by the client in that run; the evidence file holds no record of it, and no row shows which server took the call. The file holds no `settle-batch` row for this transaction.
 
 A test keeps this section, the status table and the evidence file in agreement.
 
 ## Safety and tests
 
-`pnpm test` runs **1999** tests on a local chain. `pnpm test:fork` runs **48** tests against a fork of QIE mainnet with the real QUSDC and the real QIEDEX pool. A test counts them without running them and fails if these numbers are out of date.
+`pnpm test` runs **2031** tests on a local chain. `pnpm test:fork` runs **48** tests against a fork of QIE mainnet with the real QUSDC and the real QIEDEX pool. A test counts them without running them and fails if these numbers are out of date.
 
 What they cover:
 
@@ -322,6 +347,7 @@ What they cover:
 - Property tests: random sequences of every operation against a shadow ledger, checking that tokens held equal what is owed, that the fee never exceeds 2% of an amount, and that a payer is debited exactly the amount.
 - What the contracts do not have: a test reads the compiled code and fails on `delegatecall`, `selfdestruct`, contract creation or any opcode QIE does not support.
 - The README itself: its test counts, its commands and paths, its claims, and that nothing is marked Live without a verified evidence row.
+- The figures the README, the risks and the outreach drafts give for mainnet (paid calls, their batches, withdrawals, rows, dates and whether any payer is outside the project), counted from the evidence file, with controls that add rows in memory and expect the pages to fail.
 - The web app's colours: every text and background pair in the light theme, the dark theme and the system dark setting at WCAG AA (4.5:1 for text, 3:1 for the edges of controls), and no colour literal outside the tokens file.
 - The web app's honesty: every word a visitor can read is scanned for banned claims, a Live status without a verified evidence row, an invented number, a testimonial or a claim about what the founder did; the idea's wording is held to the README's, word for word; and nothing in the app can hold a private key or a seed phrase, or names a server-only secret.
 - The web app's flows, with a mocked wallet on a local chain with the real contracts and a facilitator: connect, a wrong network, a rejected signature, a wallet with no QIE, cancel, and confirm-then-send, and what a wallet returns is checked before it is used. The risk route's input checks, limits and timeouts, the evidence counts, and every document in the repository rendered.
@@ -330,9 +356,10 @@ What they cover:
 - The facilitator's queue across a stop: the journal's rules (a half-written last line, a damaged line, a full disk, a second process), and a stop at each point of a batch's life, including a real SIGKILL of the facilitator as its own process behind a node that drops messages on purpose, after which every intent settles once and none is lost.
 - The facilitator's operation: the kill switch, the caps on its own QIE, the low-balance flag, the limits on callers, logs that hold no key or signature, the settings that refuse to start, an orderly stop, and a time limit on every request to the node.
 - The hosted tool server: its settings and refusals, telling a paid call from an unpaid one, the limits on callers, and a proxy, an HTTP tool server and a facilitator run as three separate processes, on a local chain and on a fork with the real QUSDC.
-- The two services as serverless functions, on a local chain with a stand-in for their Redis database: one set of tests for the memory, file and Redis ledgers; copies that share one relayer key and drain at once, with random delays, where each payment settles once and no nonce is used twice, and a control with the lock taken away; a holder that lost its lock; a copy that stopped part-way; the shared caps, switches and rate limits; the drain endpoint's secrets; one payment given to two copies of the tool server; and the project files, the sweeper's workflow and the guide's variables. Neither has been run on Vercel or Upstash.
+- The two services as serverless functions, on a local chain with a stand-in for their Redis database: one set of tests for the memory, file and Redis ledgers; copies that share one relayer key and drain at once, with random delays, where each payment settles once and no nonce is used twice, and a control with the lock taken away; a holder that lost its lock; a copy that stopped part-way; the shared caps, switches and rate limits; the drain endpoint's secrets; one payment given to two copies of the tool server; and the project files, the sweeper's workflow and the guide's variables. These tests use no Vercel and no Upstash: what was read from the deployed services is under [Live deployment](#live-deployment).
 - One database for both services on Vercel: fixed key prefixes; a guard on the tool server's client with a test for each request it refuses, and its two scripts held to naming keys they are given; every key both functions touch on a shared database written down and held to its own prefix; a facilitator that refuses a database a tool server uses unless told to, at start and while running; and the switch in the settings holding whatever the database says. The guard is in the code alone: both services hold one token.
 - No served call left unpaid on Vercel: a payment held before the tool runs and answered only once it has settled, against each way one attempt to settle can fail, with the sweeper late and in time, a control showing the old order leaving a call served and unpaid, the proxy and the web app sending the same payment again, and why a payment's life was left at five minutes.
+- The paid call through the hosted services: the payer's client sending the same signed payment again to a server that says it is pending or says nothing, never signing a second, and showing a transaction only when it is one; the longer wait of a deposit; and the page's PowerShell blocks, held to the code and run with a stand-in for `pnpm` (those runs are skipped where there is no Windows PowerShell).
 - The go-live tooling: the pre-flight check, the dry run (no transaction is sent, which a count of the methods that reached the node shows), the contract verification against a stand-in for the explorer, the testnet token that refuses mainnet, and the key maker.
 - The evidence recorder: a genuine deposit, withdrawal, refund, batch, paid call, zero-QIE start and deployment are accepted; a wrong event, a failed transaction, a wrong network, a duplicate, a payer settling their own payment and a start that was not from zero QIE are refused and write nothing; a row from a fork or the testnet cannot be read as mainnet proof; and founder wallets are left out of the distinct counts.
 - The real-client kit and the two "try it" pages: the scripted client through the proxy, the tool server and the facilitator, and the pages' own code and commands, run as written.
@@ -345,7 +372,7 @@ What they cover:
 
 `pnpm mutation:check` changes one condition at a time in the verification, budget and cap code, 52 changes in all, and reports whether a test failed for each. It edits files in place and puts them back, so run it on a copy.
 
-No outside security review has been done. The contracts cannot be changed after deployment. Read [docs/RISKS.md](docs/RISKS.md) before putting money in. Measured gas and cost are in [docs/GAS.md](docs/GAS.md). What was not tested is listed in [docs/RISKS.md](docs/RISKS.md), among it signing with a real wallet, real MCP clients, use by anyone outside the project, a hosted service, the testnet and the real behaviour of a public relayer.
+No outside security review has been done. The contracts cannot be changed after deployment. Read [docs/RISKS.md](docs/RISKS.md) before putting money in. Measured gas and cost are in [docs/GAS.md](docs/GAS.md). What was not tested is listed in [docs/RISKS.md](docs/RISKS.md), among it signing with a real wallet, real MCP clients, use by anyone outside the project, the hosted services beyond their health reports and one paid call, the testnet and the real behaviour of a public relayer.
 
 ## Quick start
 
@@ -413,6 +440,7 @@ Everything the founder needs to put Sluice on a QIE network and to check what ha
 | Run the facilitator and the tool server on your own computer against mainnet, start a payer with no QIE, pay three calls, withdraw and refund (a local run, not a hosted product) | [docs/LOCAL-MAINNET-RUN.md](docs/LOCAL-MAINNET-RUN.md) |
 | Host the facilitator and the tool server on Railway: the click-by-click steps, the exact variables (which are public, which are secret, which you fill in), the kill switch drill and how to roll back | [docs/HOSTING-RAILWAY.md](docs/HOSTING-RAILWAY.md) |
 | Host everything on Vercel: the facilitator and the tool server as functions sharing one Redis database, with what that gives up (the variables you type, which are secrets, the sweeper in GitHub, both kill switches, the free plan's daily commands, and the limits that were not checked on the platform), then the web app and its `NEXT_PUBLIC_` values | [docs/HOSTING-VERCEL.md](docs/HOSTING-VERCEL.md) |
+| Make one paid call through the hosted services, have the recorder write it down, and check the file (it spends 0.002 QUSDC) | [docs/HOSTED-PAID-CALL.md](docs/HOSTED-PAID-CALL.md) |
 | Host the facilitator: a queue that survives a restart, a kill switch, caps and limits | [docs/DEPLOY-FACILITATOR.md](docs/DEPLOY-FACILITATOR.md) |
 | Host the demo tool server over HTTP, with limits on callers | [docs/DEPLOY-TOOL-SERVER.md](docs/DEPLOY-TOOL-SERVER.md) |
 | Run the two services day to day: checks, alerts, the kill-switch drill, backups, key rotation, incidents | [docs/OPERATIONS.md](docs/OPERATIONS.md) |
@@ -422,7 +450,7 @@ Everything the founder needs to put Sluice on a QIE network and to check what ha
 | Try it as the owner of an agent, in about ten minutes | [docs/TRY-IT-AGENT.md](docs/TRY-IT-AGENT.md) |
 | Draft messages to a builder, a payer and a developer community | [docs/OUTREACH.md](docs/OUTREACH.md) |
 
-Not yet rehearsed on the testnet: `pnpm rehearsal:testnet` stopped at its balance check on 2026-11-20 because both testnet addresses held no QIE, and nothing has been sent to the testnet. `docs/EVIDENCE.md` has verified mainnet rows for the deployment, the router's source, a deposit, a start with no QIE, three paid-call settlements and their batches, two withdrawals and a refund, all about the project's own wallets, and none for a hosted service. Once the rehearsal has run to the end on the testnet with a token that has no value, this paragraph should say so, and [docs/REHEARSAL-LOG.md](docs/REHEARSAL-LOG.md) will hold what it showed.
+Not yet rehearsed on the testnet: `pnpm rehearsal:testnet` stopped at its balance check on 2026-11-20 because both testnet addresses held no QIE, and nothing has been sent to the testnet. `docs/EVIDENCE.md` has verified mainnet rows for the deployment, the router's source, a deposit, a start with no QIE, four paid-call settlements and the batches of three of them, two withdrawals and a refund, all about the project's own wallets. One of those settlements was a call through the hosted services. Once the rehearsal has run to the end on the testnet with a token that has no value, this paragraph should say so, and [docs/REHEARSAL-LOG.md](docs/REHEARSAL-LOG.md) will hold what it showed.
 
 The commands, all of which read the chain with read-only methods unless they say otherwise:
 
@@ -456,15 +484,15 @@ pnpm mutation:live
 - `pnpm live:facts` reads QUSDC's roles, supply and burn power from mainnet again, at one block, with read-only calls, and says whether they still match what [docs/RISKS.md](docs/RISKS.md) states. The pre-flight check runs the same comparison as a warning.
 - `pnpm live:funding` is read-only. It reads the gas price, QIEDEX's QUSDC/WQIE pool and the balances of the two addresses it is given, and prints, with the block and the time it read them at, the QIE each address needs (from the gas in docs/GAS.md, times a margin of 3), the QUSDC the funded run needs, what buying it from the pool would cost at 10, 25 and 100 QUSDC with the formula, and one total. It reads no price in dollars and states none.
 - `pnpm live:golive:plan --owner <address> --fee-recipient <address> --payer <address>` is read-only, and needs `SLUICE_NETWORK=mainnet`. It checks the five addresses of the go-live (those three, the deployer and the relayer): each well-formed with its checksum capitals, none the zero address, all different, none of the owner, the fee recipient or the payer holding a contract, and the payer holding no QIE (a warning if it does, because the start with no QIE is what the run proves). It refuses any chain but 1990. Then it prints the whole sequence as PowerShell with the addresses filled in and, for each step, what it spends, whether it can be undone and the caps to set. It runs none of it and prints no key: the deployer's and the relayer's addresses come from `--deployer` and `--relayer`, or from their key files, which it reads for the address only. A row in `docs/EVIDENCE.md`, not this plan, is what shows that a step happened on mainnet.
-- `pnpm live:hostcheck --facilitator <https address> --tools <https address>` is read-only: its only request is `GET /health`, on each hosted service. It prints PASS, WARN or FAIL per line: that each answered 200 with JSON and holds no 32-byte value (a key would look like one), that the chain is 1990, that the router is the one in `deployment.json` (or `--router`), that the facilitator's kill switch is off and its relayer holds QIE above zero, and that the tool server is on mainnet with a payee and priced tools. A low relayer balance is a warning. With `--origin <the web app's origin>` it also asks each service, as a page on that origin and then as a page on an origin that is not listed, whether it may read the answer, which is how a wildcard is caught. It sends nothing to the chain and holds no key. It has not been run against a hosted service.
+- `pnpm live:hostcheck --facilitator <https address> --tools <https address>` is read-only: its only request is `GET /health`, on each hosted service. It prints PASS, WARN or FAIL per line: that each answered 200 with JSON and holds no 32-byte value (a key would look like one), that the chain is 1990, that the router is the one in `deployment.json` (or `--router`), that the facilitator's kill switch is off and its relayer holds QIE above zero, and that the tool server is on mainnet with a payee and priced tools. A low relayer balance is a warning. With `--origin <the web app's origin>` it also asks each service, as a page on that origin and then as a page on an origin that is not listed, whether it may read the answer, which is how a wildcard is caught. It sends nothing to the chain and holds no key. What it reported for the hosted services is under [Live deployment](#live-deployment).
 - `pnpm live:wire --network mainnet` turns `deployment.json` into three git-ignored settings files (`.env.mainnet.facilitator`, `.env.mainnet.tool-server`, `.env.mainnet.web`) with no key in them, leaves empty what only you can know (so the program that reads the file refuses to start until it is filled in), and prints which values are public, which are secrets you make, and which are yours to fill in.
 - `pnpm mainnet:dryrun` runs the mainnet scripts in order on a local fork of QIE mainnet, with throwaway keys and the facilitator and the tool server as separate processes, and writes [docs/MAINNET-DRYRUN-LOG.md](docs/MAINNET-DRYRUN-LOG.md). It is a simulation: nothing is sent to any network.
 - `pnpm live:test-token` deploys a token with no value, to the testnet only, and refuses mainnet.
 - `pnpm evidence:record` writes every row in `docs/EVIDENCE.md`, and no one adds one by hand. It reads the transaction back from the chain, checks that it shows what the claim says, and refuses and writes nothing if it does not. A row carries its network, and a row from a test run or the testnet cannot be read as mainnet proof.
 - `pnpm client:smoke` is a script that uses the official MCP client to make one paid call through the proxy and prints every step. It is a script, not an MCP application.
-- `pnpm client:call` makes one paid call with the payer's own key, with no agent session and no proxy. It needs `SLUICE_APPROVE=paid-call` and `SLUICE_MAX_QUSDC`, signs only for an offer that names this router, QUSDC, the payee given with `--payee` and an amount inside the cap, and only if the key is the address given with `--from`. It then waits for the facilitator to settle the payment. It sends no transaction.
+- `pnpm client:call` makes one paid call with the payer's own key, with no agent session and no proxy. It needs `SLUICE_APPROVE=paid-call` and `SLUICE_MAX_QUSDC`, signs only for an offer that names this router, QUSDC, the payee given with `--payee` and an amount inside the cap, and only if the key is the address given with `--from`. While the tool server cannot yet say whether the payment settled, or gives no answer, it sends the same signed payment again, up to three times, and it never signs a second one. It then waits for the facilitator to settle the payment. `--show-response` prints the tool's whole answer. It sends no transaction.
 - `pnpm live:balances --address 0x...` is read-only (four RPC methods, no key): the QIE and QUSDC each address holds, and its prepaid balance and earnings in the router.
-- `pnpm client:owner` lets an owner with QUSDC and no QIE put QUSDC in the router (`start`), authorise an agent key (`authorize`), and take earnings out (`withdraw`) or an unspent balance back (`refund`), by signing: the facilitator submits each and pays the gas.
+- `pnpm client:owner` lets an owner with QUSDC and no QIE put QUSDC in the router (`start`), authorise an agent key (`authorize`), and take earnings out (`withdraw`) or an unspent balance back (`refund`), by signing: the facilitator submits each and pays the gas. It waits up to two and a half minutes for the facilitator's answer, and says so when a signed request may still be carried out.
 - `pnpm mutation:live` changes one condition at a time in the go-live code and reports whether a test failed for each.
 
 What has not been tried: the Docker images were not built (the build steps were run one by one outside Docker), the real explorer's verification endpoints were tried from this repository for the vault only (2026-11-26; the tests use a stand-in), no real MCP client such as Claude Code or Cursor has been used, no real wallet (QIE Wallet or MetaMask) has been tried with the web app's signing, and no one outside the project is known to have used Sluice. [docs/FOUNDER-LOG.md](docs/FOUNDER-LOG.md) has blank checkboxes for each live step, for the founder to tick on the day each one is done.
@@ -744,6 +772,7 @@ docs/
       chain-overrides.entry.json  the entry for sourcifyeth/sourcify-chains: prepared, not submitted
   FOUNDER-LOG.md                  a template for the founder to fill in
   GAS.md                          measured gas and cost
+  HOSTED-PAID-CALL.md             one paid call through the hosted services: the PowerShell blocks that look, deposit, pay, record and check
   HOSTING-RAILWAY.md              the facilitator and the tool server on Railway: steps, variables, the kill switch drill, rolling back
   HOSTING-VERCEL.md               everything on Vercel: the two services as functions, their databases and variables, the sweeper, then the web app
   LOCAL-MAINNET-RUN.md            a run against mainnet with both programs on your own computer: the commands, the caps, what each step spends
@@ -1003,6 +1032,7 @@ test/
     golive-docs.test.ts           the go-live documents held to the code and the claims rules
     golive-plan.test.ts           the go-live plan: the addresses, the refusals, the chain, and the printed commands checked against the real scripts and guards
     hostcheck.test.ts             the host check: every PASS, WARN and FAIL, the origin check, and a run against a real facilitator and tool server
+    hosted-paid-call.test.ts      docs/HOSTED-PAID-CALL.md's blocks held to the code, and run in Windows PowerShell with a stand-in for pnpm
     hosting.test.ts               the Dockerfiles, the entrypoints, and the hosting guides' variables held to what the services read and live:wire writes
     hosting-vercel.test.ts        the Vercel project files, the sweeper's workflow run on a stand-in, and the guide's variables held to the code
     guard.test.ts                 the spend guard and live scripts

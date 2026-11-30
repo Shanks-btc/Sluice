@@ -54,9 +54,15 @@ function parseArgs(argv: string[]): Args {
 }
 
 const ERC20 = ["function balanceOf(address) view returns (uint256)"];
+/**
+ * The facilitator answers one of these requests only once the chain has: a start can be three transactions, one after another. So the
+ * wait here is longer than a hosted facilitator's function may run (120 seconds), and not the 15 seconds a read gets.
+ */
+export const OWNER_REQUEST_TIMEOUT_MS = 150_000;
 
 export async function main(argv: string[], env: Env = process.env, io: OwnerIo = {}): Promise<number> {
   const log = io.log ?? console.log;
+  let asked = false; // set just before a signed request goes to the facilitator
   try {
     const [command, ...rest] = argv;
     if (command !== "start" && command !== "authorize" && command !== "revoke" && command !== "withdraw" && command !== "refund") throw new UsageError("the command is start, authorize, revoke, withdraw or refund");
@@ -101,7 +107,7 @@ export async function main(argv: string[], env: Env = process.env, io: OwnerIo =
     const owner = new Wallet(approval.privateKey(), provider);
     const routerContract = new Contract(router, ["function token() view returns (address)", "function vault() view returns (address)"], provider);
     const [asset, vault] = (await Promise.all([routerContract.getFunction("token")(), routerContract.getFunction("vault")()])) as [string, string];
-    const client = new FacilitatorClient({ url: facilitatorUrl, ...(io.fetchImpl ? { fetch: io.fetchImpl } : {}) });
+    const client = new FacilitatorClient({ url: facilitatorUrl, timeoutMs: OWNER_REQUEST_TIMEOUT_MS, ...(io.fetchImpl ? { fetch: io.fetchImpl } : {}) });
     const health = (await fetch(`${facilitatorUrl.replace(/\/+$/, "")}/health`, { signal: AbortSignal.timeout(15_000) }).then((r) => r.json(), () => undefined)) as { chainId?: number; router?: string; ok?: boolean } | undefined;
     if (!health || health.chainId !== approval.chainId || (health.router && getAddress(health.router) !== getAddress(router))) {
       throw new GuardError("the facilitator is not on this network and this router (check SLUICE_FACILITATOR_URL and SLUICE_ROUTER)");
@@ -119,6 +125,7 @@ export async function main(argv: string[], env: Env = process.env, io: OwnerIo =
       const gasPrice = (fee * 11n) / 10n;
       const txs = await signOnboarding(owner, { router, asset, amount, nonce, gasPrice, chainId: approval.chainId });
       log(`signed an approval and a deposit of ${formatQusdc(amount)} QUSDC (nothing sent yet); asking the facilitator to send them`);
+      asked = true;
       const out = await client.onboard({ payer: owner.address, approveTx: txs.approveTx, depositTx: txs.depositTx });
       if (!out.ok) {
         log(`the facilitator did not start the wallet: ${out.error ?? "refused"}${out.detail ? ` (${out.detail})` : ""}`);
@@ -150,6 +157,7 @@ export async function main(argv: string[], env: Env = process.env, io: OwnerIo =
       const sign = command === "withdraw" ? signWithdraw : signRefund;
       const signature = await sign(owner, router, { account: owner.address, to, amount, nonce, deadline }, approval.chainId);
       log(`signed ${command === "withdraw" ? "a withdrawal" : "a refund"} of ${formatQusdc(amount)} QUSDC to ${to} (nothing sent yet); asking the facilitator to submit it`);
+      asked = true;
       const out = await client.relay({ kind: command, account: owner.address, to, amount: amount.toString(), nonce, deadline: deadline.toString(), signature });
       if (!out.ok) {
         log(`the facilitator did not submit it: ${out.error ?? "refused"}${out.detail ? ` (${out.detail})` : ""}`);
@@ -176,6 +184,7 @@ export async function main(argv: string[], env: Env = process.env, io: OwnerIo =
       const deadline = BigInt(head?.timestamp ?? Math.floor(Date.now() / 1000)) + 600n;
       const signature = await signRevoke(owner, vault, { payer: owner.address, agent: revoked, nonce, deadline }, approval.chainId);
       log(`signed the end of the session of agent ${revoked} (nothing sent yet); asking the facilitator to submit it`);
+      asked = true;
       const out = await client.relay({ kind: "revoke", payer: owner.address, agent: revoked, deadline: deadline.toString(), signature });
       if (!out.ok) {
         log(`the facilitator did not submit it: ${out.error ?? "refused"}${out.detail ? ` (${out.detail})` : ""}`);
@@ -218,6 +227,7 @@ export async function main(argv: string[], env: Env = process.env, io: OwnerIo =
     const nonce = (await vaultContract.getFunction("nonces")(owner.address)) as bigint;
     const signature = await signAuthorize(owner, vault, { payer: owner.address, grant, tools, nonce, deadline }, approval.chainId);
     log(`signed the agent session (nothing sent yet): agent ${agent}, up to ${formatQusdc(budget)} QUSDC in all and ${formatQusdc(perCall)} a call, for ${days} days, ${tools.length} tool${tools.length === 1 ? "" : "s"}`);
+    asked = true;
     const out = await client.relay({
       kind: "authorize",
       payer: owner.address,
@@ -242,7 +252,9 @@ export async function main(argv: string[], env: Env = process.env, io: OwnerIo =
       log(`refused: ${redact(err.message, env)}`);
       return 1;
     }
-    log("the owner setup failed to run, and nothing was sent.");
+    log(asked
+      ? "the signed request was sent to the facilitator and no answer came back. It may still be carried out: look with pnpm live:balances, or on the explorer, before trying again."
+      : "the owner setup failed to run, and nothing was sent.");
     return 1;
   }
 }

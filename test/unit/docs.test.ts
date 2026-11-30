@@ -74,6 +74,8 @@ describe("Docs: the files that must exist", () => {
     "docs/MAINNET-RUNBOOK.md",
     "docs/REHEARSAL.md",
     "docs/REAL-CLIENT-TEST.md",
+    "docs/HOSTING-VERCEL.md",
+    "docs/HOSTED-PAID-CALL.md",
     "docs/TRY-IT-BUILDER.md",
     "docs/TRY-IT-AGENT.md",
     "docs/OUTREACH.md",
@@ -159,6 +161,7 @@ describe("Docs: the README's sections", () => {
       "What the owner can and cannot do",
       "What QIE provides",
       "How this differs",
+      "Live deployment",
       "Current status",
       "Evidence",
       "Safety and tests",
@@ -797,6 +800,133 @@ describe("Docs: the risks document says what the tests and the chain showed", ()
   it("dates every measurement of the live chain", () => {
     expect(risks).to.contain("2026-11-18");
     expect(risks).to.match(/read-only/);
+  });
+});
+
+// What the pages say has happened on mainnet, counted from docs/EVIDENCE.md. No figure is written down here: a new row changes what is
+// expected, and a page that still states the old figure fails.
+const WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"];
+const inWords = (n: number): string => WORDS[n] ?? String(n);
+/** The call made through the hosted services. Which server took it is not something a row shows, so the pages say what rests on what. */
+const HOSTED = "0x084cb6fc8ae736edaca183bdbaa1917335e4de63b0d67ab5950229efb83b6873";
+
+type Pages = { readme: string; risks: string; outreach: string };
+
+/** Everything the three pages state about mainnet that the evidence rows given do not bear out, in words. */
+function mainnetFigureProblems(rows: readonly EvidenceRow[], pages: Pages, founders: ReadonlySet<string>): string[] {
+  const problems: string[] = [];
+  const must = (holds: boolean, problem: string): void => void (holds || problems.push(problem));
+  const flat = (text: string): string => text.replace(/\s+/g, " ");
+  const mainnet = rows.filter((r) => r.network === "mainnet");
+  const claimed = (claim: string): EvidenceRow[] => mainnet.filter((r) => (r.claim ?? "").split(" ")[0] === claim);
+  const paid = claimed("paid-call-settlement");
+  const batches = new Set(claimed("settle-batch").map((r) => r.hash.toLowerCase()));
+  const withBatch = paid.filter((r) => batches.has(r.hash.toLowerCase())).length;
+  const withdrawals = claimed("withdraw").length;
+  const day = (r: EvidenceRow | undefined): string => r?.date.slice(0, 10) ?? "";
+  const newest = (of: readonly EvidenceRow[]): EvidenceRow | undefined => [...of].sort((a, b) => a.date.localeCompare(b.date)).at(-1);
+  const outside = paid.filter((r) => !founders.has(r.who.toLowerCase()));
+  const text = { README: flat(pages.readme), RISKS: flat(pages.risks), OUTREACH: flat(pages.outreach) };
+  const evidence = flat(section(pages.readme, "Evidence"));
+  const notTested = flat(pages.risks.split("## 7. What was not tested")[1]?.split("\n## 8.")[0] ?? "");
+  const facts = flat(pages.outreach.split("## 1.")[0] ?? "");
+
+  // Every "<number> <what>" a page states is held to the count, and the page has to state it.
+  const states = (page: keyof typeof text, what: RegExp, count: number): void => {
+    const found = [...text[page].matchAll(new RegExp(`\\b(${WORDS.join("|")}|\\d+) (?:${what.source})`, "gi"))];
+    must(found.length > 0, `${page} states no number before: ${what.source}`);
+    for (const m of found) must([inWords(count), String(count)].includes((m[1] as string).toLowerCase()), `${page} says "${m[0]}", and the file has ${count}`);
+  };
+  const PAID = /paid(?:-call)? (?:calls? settled|calls? have settled|settlements)\b/;
+  for (const page of ["README", "RISKS", "OUTREACH"] as const) states(page, PAID, paid.length);
+  states("RISKS", /settlements submitted by someone other than/, paid.length);
+  for (const page of ["README", "OUTREACH"] as const) states(page, /withdrawals\b/, withdrawals);
+
+  const listed = `${inWords(paid.length)} paid-call settlements ${withBatch === paid.length ? "and their batches" : `and the batches of ${inWords(withBatch)} of them`}`;
+  const lists = pages.readme.split("\n").filter((l) => l.includes("paid-call settlements"));
+  must(lists.length > 0 && lists.every((l) => l.includes(listed)), `README: each list of the rows should say "${listed}"`);
+  const asOf = `as of ${day(newest(mainnet))}, all of it founder-run: ${mainnet.length} rows, among them`;
+  must(text.OUTREACH.includes(asOf), `OUTREACH should say "${asOf}"`);
+
+  for (const row of paid) {
+    const tool = /\(tool ([a-z_]+)\)/.exec(row.claim ?? "")?.[1] ?? "(a row with no tool)";
+    const amount = Number(row.amount).toFixed(3);
+    for (const [where, at] of [["README's Evidence section", evidence], ["RISKS section 7", notTested], ["OUTREACH's facts", facts]] as const) {
+      must(at.includes(tool) && at.includes(amount), `${where} does not give ${tool} and ${amount} for ${row.hash}`);
+    }
+    must(evidence.includes(day(row)), `README's Evidence section does not give the day ${day(row)}`);
+    must(notTested.includes(day(row)), `RISKS section 7 does not give the day ${day(row)}`);
+  }
+
+  const none = /outside payers are still 0|0 distinct (?:outside )?payers/;
+  for (const [page, at] of Object.entries(text)) {
+    must(none.test(at) === (outside.length === 0), outside.length === 0 ? `${page} does not say that outside payers are none` : `${page} still says outside payers are none, and a paid call is from a wallet that is not listed`);
+  }
+  if (outside.length === 0) {
+    for (const [where, at, said] of [
+      ["README", evidence, /`pnpm evidence:summary`, run on (\d{4}-\d{2}-\d{2})/],
+      ["RISKS", notTested, /counted 0 paid calls, 0 distinct payers and 0 distinct builders from outside it on (\d{4}-\d{2}-\d{2})/],
+    ] as const) {
+      const on = said.exec(at)?.[1] ?? "";
+      must(on >= day(newest(paid)), `${where}: the summary is of ${on || "no date"}, older than the newest paid call, of ${day(newest(paid))}`);
+    }
+  }
+
+  const hosted = paid.find((r) => r.hash.toLowerCase() === HOSTED);
+  must(hosted !== undefined, "the file has no paid-call-settlement row for the hosted call");
+  must(hosted === undefined || founders.has(hosted.who.toLowerCase()), "the hosted call's payer is not a listed wallet");
+  must(evidence.includes(HOSTED), "README's Evidence section does not give the hosted call's transaction");
+  for (const [where, at] of [["README's Evidence section", evidence], ["RISKS section 7", notTested]] as const) {
+    must(/`paid-call-settlement` row(?: of \d{4}-\d{2}-\d{2})? shows that the payment settled\. The tool's response was shown by the client in that run/.test(at), `${where} does not say what the row shows and what the client showed`);
+    must(/founder[ -]wallets?\b/i.test(at), `${where} does not say that it is a founder-wallet call`);
+    must(/no row shows which server took the call/.test(at), `${where} does not say that no row shows the server`);
+    // While the file has no settle-batch row for it, that is said; once it has one, it must not be.
+    must(/no `settle-batch` row/.test(at) !== batches.has(HOSTED), batches.has(HOSTED) ? `${where} still says there is no \`settle-batch\` row, and there is one` : `${where} does not say there is no \`settle-batch\` row`);
+  }
+  const saysLatest = [pages.readme.split("\n")[4] ?? "", text.OUTREACH].filter((at) => /\blatest\b[^.]{0,80}\bhosted\b/i.test(at)).length;
+  must(saysLatest === (newest(paid)?.hash.toLowerCase() === HOSTED ? 2 : 0), "the README's opening and OUTREACH call the hosted call the latest exactly while it is");
+  return problems;
+}
+
+describe("Docs: the pages' figures for mainnet are counted from docs/EVIDENCE.md", () => {
+  const founders = founderAddresses(parseFounderList(JSON.parse(read("docs/founder-wallets.json"))));
+  const pages: Pages = { readme: read("README.md"), risks: read("docs/RISKS.md"), outreach: read("docs/OUTREACH.md") };
+  const hosted = evidenceRows.find((r) => r.hash.toLowerCase() === HOSTED && (r.claim ?? "").startsWith("paid-call-settlement")) as EvidenceRow;
+  /** The problems found when rows that are not in the file are added to it, in memory only. */
+  const withRows = (...more: Array<Partial<EvidenceRow>>) => mainnetFigureProblems([...evidenceRows, ...more.map((over) => ({ ...hosted, ...over }))], pages, founders).join("\n");
+
+  it("nothing the README, the risks or the outreach drafts state about mainnet differs from the file", () => {
+    expect(mainnetFigureProblems(evidenceRows, pages, founders)).to.deep.equal([]);
+  });
+
+  it("controls: a settle-batch row recorded for the hosted call makes every page that says otherwise fail", () => {
+    // True while the file has no such row. Once it is recorded, the pages and this control change with it.
+    if (evidenceRows.some((r) => r.hash.toLowerCase() === HOSTED && r.claim === "settle-batch")) return;
+    const found = withRows({ claim: "settle-batch" });
+    expect(found).to.contain("paid-call settlements and their batches");
+    expect(found).to.contain("README's Evidence section still says there is no `settle-batch` row");
+    expect(found).to.contain("RISKS section 7 still says there is no `settle-batch` row");
+    expect(found).to.contain(`${evidenceRows.filter((r) => r.network === "mainnet").length + 1} rows, among them`);
+  });
+
+  it("controls: a further paid call is noticed, in every figure it changes", () => {
+    const found = withRows({ hash: `0x${"ab".repeat(32)}`, date: "2099-01-01T00:00:00Z" });
+    for (const page of ["README", "RISKS", "OUTREACH"]) expect(found).to.match(new RegExp(`^${page} says "\\w+ paid`, "m"));
+    expect(found).to.contain("README: the summary is of");
+    expect(found).to.contain("RISKS section 7 does not give the day 2099-01-01");
+    expect(found).to.contain("call the hosted call the latest exactly while it is");
+  });
+
+  it("controls: a paid call from a wallet that is not listed ends every statement that outside payers are none", () => {
+    const found = withRows({ hash: `0x${"cd".repeat(32)}`, who: `0x${"12".repeat(20)}` });
+    for (const page of ["README", "RISKS", "OUTREACH"]) expect(found).to.contain(`${page} still says outside payers are none`);
+  });
+
+  it("controls: a figure left behind on a page, or a statement taken off it, is noticed", () => {
+    const stale = mainnetFigureProblems(evidenceRows, { ...pages, readme: pages.readme.replace("four paid calls settled", "three paid calls settled") }, founders);
+    expect(stale.join("\n")).to.match(/README says "three paid calls settled", and the file has \d+/);
+    const silent = mainnetFigureProblems(evidenceRows, { ...pages, risks: pages.risks.replace(/response was shown by the client/, "response was seen") }, founders);
+    expect(silent).to.deep.equal(["RISKS section 7 does not say what the row shows and what the client showed"]);
   });
 });
 

@@ -183,7 +183,7 @@ function typed(row: Row): string {
   if (row.name === "SLUICE_FACILITATOR_SWEEP_SECRET") return "a".repeat(44);
   if (row.name === "CRON_SECRET") return "b".repeat(44);
   if (row.name === "SLUICE_FACILITATOR_URL") return "https://sluice-facilitator.vercel.app";
-  if (row.name.endsWith("_CORS_ORIGINS")) return "https://sluice.vercel.app";
+  if (row.name.endsWith("_CORS_ORIGINS")) return "https://sluice-psi.vercel.app";
   throw new Error(`the test does not know what to type for ${row.name}`);
 }
 
@@ -197,7 +197,7 @@ describe("Vercel: the guide's variables are the ones the functions read", () => 
     const env = readEnv({ ...Object.fromEntries(facilitator.map((r) => [r.name, typed(r)])), ...database }, "serverless");
     expect(env).to.deep.include({ network: "mainnet", chainId: 1990, router: ROUTER, killSwitch: false, trustedProxyHops: 1, statePath: undefined });
     expect(env.drainSecrets()).to.have.length(2);
-    expect(env.corsOrigins).to.deep.equal(["https://sluice.vercel.app"]);
+    expect(env.corsOrigins).to.deep.equal(["https://sluice-psi.vercel.app"]);
     expect(env.caps).to.deep.equal(DEFAULT_CAPS);
   });
 

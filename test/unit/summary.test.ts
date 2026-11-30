@@ -98,7 +98,7 @@ describe("Summary: the founder list", () => {
     expect(repo("docs/EVIDENCE.md")).to.contain("| 0x539e8616E5D1DD6C5b4F46055242eEF111209b70 | mainnet | deploy |");
   });
 
-  it("leaves the two settlements made on mainnet so far, and everything the local run would pay, out of the paid-call counts", () => {
+  it("leaves the two settlements of the deployment's run on mainnet, and everything the local run would pay, out of the paid-call counts", () => {
     const published = parseFounderList(publishedRaw());
     const deployer = "0x539e8616E5D1DD6C5b4F46055242eEF111209b70";
     const [payer, builder] = ["0xef20188F9AB8E4eAF35E0b65C1386981F5aC039C", "0x56fe374A5B45E22040D9EB0bF93D55Fd15B3831E"];

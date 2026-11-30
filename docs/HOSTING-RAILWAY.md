@@ -131,7 +131,7 @@ Three services need each other's addresses, so there is one order that works:
 
 ## Part 3: after the web app exists
 
-Do [HOSTING-VERCEL.md](HOSTING-VERCEL.md) now, with the two addresses above. It ends with the web app's address, for example `https://sluice.vercel.app`. Then:
+Do [HOSTING-VERCEL.md](HOSTING-VERCEL.md) now, with the two addresses above. It ends with the web app's address, for example `https://sluice-psi.vercel.app`. Then:
 
 1. On `sluice-facilitator`, add `SLUICE_FACILITATOR_CORS_ORIGINS` with the web app's address and nothing else.
 2. On `sluice-tool-server`, add `SLUICE_TOOLS_CORS_ORIGINS` with the same value.
@@ -140,7 +140,7 @@ Do [HOSTING-VERCEL.md](HOSTING-VERCEL.md) now, with the two addresses above. It 
 5. Check, from your own computer, in the folder that holds `deployment.json`. Use your three addresses.
 
    ```powershell
-   pnpm live:hostcheck --facilitator https://sluice-facilitator-production.up.railway.app --tools https://sluice-tool-server-production.up.railway.app --origin https://sluice.vercel.app
+   pnpm live:hostcheck --facilitator https://sluice-facilitator-production.up.railway.app --tools https://sluice-tool-server-production.up.railway.app --origin https://sluice-psi.vercel.app
    ```
 
    Expect `PASS` on every line but the relayer's low balance, which is a `WARN` until it holds 0.5 QIE, and a last line `hostcheck: ... 0 failed`. A `FAIL` names the setting to change. The command only asks for `/health`. With `--origin` it asks twice more of each service, once as a page on that origin and once as a page on an origin that is not listed.
@@ -208,7 +208,7 @@ A file also works as a switch: while `/data/KILL` exists it is on, and it needs 
 Railway's health check runs only while a deploy is starting. It does not watch a service after that, and it does not restart one that is unwell. Something has to ask. Run the host check every day, and after every change, and whenever a person says something is wrong:
 
 ```powershell
-pnpm live:hostcheck --facilitator https://sluice-facilitator-production.up.railway.app --tools https://sluice-tool-server-production.up.railway.app --origin https://sluice.vercel.app
+pnpm live:hostcheck --facilitator https://sluice-facilitator-production.up.railway.app --tools https://sluice-tool-server-production.up.railway.app --origin https://sluice-psi.vercel.app
 ```
 
 It exits 0 when nothing failed and 1 when something did, so a scheduled task can tell you. [OPERATIONS.md](OPERATIONS.md) has the alerts, the drills and the backups. Railway keeps manual and automated backups of a volume; this page did not check their schedule, so take a copy of the queue file yourself as DEPLOY-FACILITATOR.md says until you have.

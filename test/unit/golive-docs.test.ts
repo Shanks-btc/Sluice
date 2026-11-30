@@ -23,6 +23,7 @@ const DOCS = [
   "docs/MAINNET-RUNBOOK.md",
   "docs/MAINNET-GO-LIVE.md",
   "docs/LOCAL-MAINNET-RUN.md",
+  "docs/HOSTED-PAID-CALL.md",
   "docs/HOSTING-RAILWAY.md",
   "docs/HOSTING-VERCEL.md",
   "docs/REHEARSAL.md",

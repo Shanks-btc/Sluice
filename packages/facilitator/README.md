@@ -87,8 +87,9 @@ sending it and returns the token that releases it, and `/capture` releases it, w
 chain shows it settled. A payment it could not send is marked as never to be sent. The service that runs as a process does not offer
 them.
 
-The tests ran this on a local chain against a stand-in for Redis; it has not been run on Vercel or Upstash.
-[Hosting on Vercel](../../docs/HOSTING-VERCEL.md) has the steps.
+The tests ran this on a local chain against a stand-in for Redis, with no Vercel and no Upstash.
+[Hosting on Vercel](../../docs/HOSTING-VERCEL.md) has the steps, and what was read from
+[the deployed service](../../docs/HOSTING-VERCEL.md#live-deployment).
 
 ## Operating it
 

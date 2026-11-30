@@ -1,11 +1,12 @@
 # Hosting Sluice on Vercel
 
-This is a set of steps for you to follow, in order. **Nothing in it has been run on Vercel.** The programs were built and tested on a local chain, the database they use on Vercel was stood in for by a program on the test machine, and the platform's settings come from Vercel's, Upstash's and GitHub's documentation (read on 2026-11-23 for the web app and on 2026-11-26 and 2026-11-27 for the two services). [What this does not verify](#what-this-does-not-verify) lists what to watch for.
+This is a set of steps for you to follow, in order. It was written before anything was deployed, and the three projects are deployed now: see [Live deployment](#live-deployment). The programs were built and tested on a local chain, the database they use on Vercel was stood in for by a program on the test machine, and the platform's settings come from Vercel's, Upstash's and GitHub's documentation (read on 2026-11-23 for the web app and on 2026-11-26 and 2026-11-27 for the two services). **From here, nothing was done on the platform but reading the services' health reports and the web app's front page**: the steps themselves, the kill switch drill among them, were not run where this was written. [What this does not verify](#what-this-does-not-verify) lists what to watch for.
 
 There are two parts. [The facilitator and the tool server on Vercel](#the-facilitator-and-the-tool-server-on-vercel) runs the two services as Vercel functions. If they run on Railway instead ([HOSTING-RAILWAY.md](HOSTING-RAILWAY.md)), skip that section. [Parts 1 to 3](#part-1-the-project) host the web app.
 
 ## Contents
 
+- [Live deployment](#live-deployment)
 - [Before you start](#before-you-start)
 - [The facilitator and the tool server on Vercel](#the-facilitator-and-the-tool-server-on-vercel)
 - [Part 1: the project](#part-1-the-project)
@@ -15,6 +16,30 @@ There are two parts. [The facilitator and the tool server on Vercel](#the-facili
 - [Limits to know before relying on it](#limits-to-know-before-relying-on-it)
 - [The free plan's daily commands, estimated](#the-free-plans-daily-commands-estimated)
 - [What this does not verify](#what-this-does-not-verify)
+
+## Live deployment
+
+| Part | Address |
+| --- | --- |
+| Web app | <https://sluice-psi.vercel.app> |
+| Facilitator | <https://sluice-facilitator.vercel.app> |
+| Tool server | <https://sluice-tools.vercel.app> |
+
+The web app's project is named `sluice`, and its production alias is `sluice-psi.vercel.app`, not the project's name alone. That is the web app's origin: both services list it, and it is what `--origin` takes. Use that exact address: other `vercel.app` addresses that look like it are not this project.
+
+Check all three from your own computer. It is read-only:
+
+```powershell
+pnpm live:hostcheck --facilitator https://sluice-facilitator.vercel.app --tools https://sluice-tools.vercel.app --origin https://sluice-psi.vercel.app --router 0xf6F4C1Cc954B1798d134750438ada58768978716
+```
+
+On 2026-11-30 at 12:31 UTC it reported 22 passed, 0 failed and 2 warnings: the relayer held about 0.099 QIE, under its low-balance threshold of 0.1.
+
+**Current limits: Vercel's Hobby plan, Upstash's free plan and a relayer with a daily cap.** Hobby is for non-commercial use ([Limits](#limits-to-know-before-relying-on-it)). Together they allow about 50 to 160 paid calls a day. That is an estimate, set mostly by the database's allowance of commands, worked out from [stated assumptions](#the-free-plans-daily-commands-estimated) and counts taken on a stand-in. It was not measured on the platform. On 2026-11-30 the facilitator reported a daily budget of 0.1 QIE for the relayer.
+
+A host check reads `/health` at one moment. It is not a paid call, and no row of [EVIDENCE.md](EVIDENCE.md) can show that a payment went through these services, because a row shows a transaction and not which server took the call. [HOSTED-PAID-CALL.md](HOSTED-PAID-CALL.md) makes one paid call through them.
+
+**One paid call has gone through them**, on 2026-11-30: `dex_quote` for 0.002 QUSDC, transaction [`0x084cb6fc8ae736edaca183bdbaa1917335e4de63b0d67ab5950229efb83b6873`](https://mainnet.qie.digital/tx/0x084cb6fc8ae736edaca183bdbaa1917335e4de63b0d67ab5950229efb83b6873), between the project's own wallets, so it is not outside usage. Its `paid-call-settlement` row shows that the payment settled, and the tool's response was shown by the client in that run. The facilitator's `/health`, read that day at 13:17 UTC, gave block 12282250, the row's block, as its last settlement.
 
 ## Before you start
 
@@ -151,7 +176,7 @@ With neither secret set, the job warns and does nothing. Read the GitHub entry u
 2. From your own computer, in the folder that holds `deployment.json`, with your three addresses:
 
    ```powershell
-   pnpm live:hostcheck --facilitator https://sluice-facilitator.vercel.app --tools https://sluice-tools.vercel.app --origin https://sluice.vercel.app
+   pnpm live:hostcheck --facilitator https://sluice-facilitator.vercel.app --tools https://sluice-tools.vercel.app --origin https://sluice-psi.vercel.app
    ```
 
 3. Do the kill switch drill below.
@@ -244,13 +269,13 @@ Set the two live addresses for **Production** only. Leave them out of **Preview*
 ## Part 3: deploy, and hand the origin back
 
 1. Choose **Deploy**. The build runs the repository's `pnpm run build` for `apps/web`: it writes the site's content from the repository's documents, copies the fonts, and runs `next build --webpack`.
-2. When it finishes, Vercel shows the project's production address, `https://<project>.vercel.app`, under **Domains**. That is the web app's **origin**. Copy it exactly: `https`, the host, no path, no trailing slash.
+2. When it finishes, Vercel shows the project's production address under **Domains**. That is the web app's **origin**. Copy it as it is shown, not as you would guess it from the project's name: `https`, the host, no path, no trailing slash. Here the project is `sluice` and the address is `https://sluice-psi.vercel.app`.
 3. Set `NEXT_PUBLIC_SITE_URL` to it, and redeploy.
 4. Give the origin to the two services. This is the step [HOSTING-RAILWAY.md, Part 3](HOSTING-RAILWAY.md#part-3-after-the-web-app-exists) is waiting for, and on Vercel it is the last row of each service's table above: `SLUICE_FACILITATOR_CORS_ORIGINS` on the facilitator and `SLUICE_TOOLS_CORS_ORIGINS` on the tool server, each set to that origin and nothing else. Never a wildcard. If you later add a custom domain, add its origin after a comma in both. On Vercel, redeploy both after setting it.
 5. Check it all from your own computer, in the folder that holds `deployment.json`. Use your three addresses.
 
    ```powershell
-   pnpm live:hostcheck --facilitator https://sluice-facilitator-production.up.railway.app --tools https://sluice-tool-server-production.up.railway.app --origin https://sluice.vercel.app
+   pnpm live:hostcheck --facilitator https://sluice-facilitator-production.up.railway.app --tools https://sluice-tool-server-production.up.railway.app --origin https://sluice-psi.vercel.app
    ```
 
    Every line is `PASS`, except a `WARN` while the relayer holds less than 0.5 QIE. The origin lines show that each service lets this site read its answers, and that an origin nobody listed gets no permission.
@@ -302,14 +327,14 @@ One paid call (the price asked, the paid call itself with a chain that confirms 
 
 ## What this does not verify
 
-- **Nothing was run on Vercel, Upstash or GitHub Actions.** The names of settings come from their documentation.
+- **What was read from the deployment** is in [Live deployment](#live-deployment): the two health reports, which origin each service lets read them, and the web app's front page. Beyond the one paid call described there, nothing in this repository records a kill switch drill, a run of the GitHub sweeper, load, or how any setting was entered on Vercel, Upstash or GitHub. The names of settings come from their documentation.
 - **One database on two projects.** Vercel's pages speak of the projects connected to a resource, and do not say outright that one Upstash database can be connected to two. Step 2 covers typing the values by hand.
 - **A narrower token.** Upstash documents users limited to key patterns, with their own REST tokens (`ACL SETUSER`, `ACL RESTTOKEN`). A token for the tool server limited to `sluice:tools:` would move the isolation into the database. Whether the free plan offers it, and whether such limits apply to keys used by scripts, is not stated, and it was not tried.
 - **Resetting a database's token**, in the move to two databases, was not looked into.
-- **The path a function sees.** Both services send every path to one function (`rewrites` in `vercel.json`). The documentation read did not state that the function still sees the path that was asked for. Step 6 checks it.
+- **The path a function sees.** Both services send every path to one function (`rewrites` in `vercel.json`). The documentation read did not state that the function still sees the path that was asked for. Step 6 checks it, and `/health` answered rightly on both services on 2026-11-30; the other paths were not asked from here.
 - **The database.** The tests ran the same scripts in a different Lua engine (5.3, where Redis runs 5.1) behind a stand-in that knows the commands used here. Some of the facilitator's scripts form key names inside the script, from its prefix (the tool server's do not); Upstash's documentation advises passing every key in `KEYS` where possible and does not say that other keys are refused.
 - **The integration's variable names** were not stated in the documentation read, which is why step 2 has you look.
-- **The builds.** `pnpm build` passes on the machine this was written on. A Vercel build from a subfolder reads the workspace packages above it, which Vercel's documentation says is on by default; it was not tried. Vercel did not say which pnpm version it uses for a lockfile like this one, which is why `ENABLE_EXPERIMENTAL_COREPACK` is here. The web app's build also copies the fonts from the repository's own dependencies (`scripts/fonts.mjs`).
+- **The builds.** `pnpm build` passes on the machine this was written on, and the deployed services answer, so builds from the subfolders have worked on Vercel; with which settings is not recorded here. Vercel did not say which pnpm version it uses for a lockfile like this one, which is why `ENABLE_EXPERIMENTAL_COREPACK` is here. The web app's build also copies the fonts from the repository's own dependencies (`scripts/fonts.mjs`).
 - **Whether the production addresses answer the public.** Vercel can protect deployments behind a login. Step 6 would show it.
 - **Origins.** The check proves what each service answers to a request that carries an `Origin` header. It does not prove what a particular browser does.
 - **Nothing here is proof of a hosted site.** A passing host check is a reading at one moment.

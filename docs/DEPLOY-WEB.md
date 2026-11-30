@@ -1,10 +1,10 @@
 # Deploying the web app
 
-This guide is for the founder to follow. Nothing in this repository deploys the web app, and no step below has been run: the app was built and tested on this machine, against a local chain and a local copy of QIE mainnet. The steps are written from Vercel's documented settings and have not been tried on Vercel.
+This guide is for the founder to follow. Nothing in this repository deploys the web app. The steps are written from Vercel's documented settings and have not been run where they were written: there the app was built and tested on this machine, against a local chain and a local copy of QIE mainnet. The app is deployed now, at the address in [HOSTING-VERCEL.md, Live deployment](HOSTING-VERCEL.md#live-deployment).
 
 ## What gets deployed
 
-`apps/web` is one Next.js 16 app. Every page is rendered when it is asked for, because the Content Security Policy carries a new nonce on each request (`apps/web/src/proxy.ts`), so it needs a host that runs Node.js, which Vercel does. The facilitator is a separate program (`packages/facilitator`). It is written as a long-running process with a timer, so run it on a host that keeps a process alive, and not as a Vercel function.
+`apps/web` is one Next.js 16 app. Every page is rendered when it is asked for, because the Content Security Policy carries a new nonce on each request (`apps/web/src/proxy.ts`), so it needs a host that runs Node.js, which Vercel does. The facilitator is a separate program (`packages/facilitator`). As a long-running process with a timer it needs a host that keeps a process alive; it also has a serverless form for Vercel, with a database, which is another deployment ([HOSTING-VERCEL.md](HOSTING-VERCEL.md)). Never put its settings in the web app's project.
 
 ## Project settings
 

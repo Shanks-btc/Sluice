@@ -2,7 +2,7 @@
 
 A plain runbook for whoever runs Sluice for real users: what to look at every day, what to set up so that a fault reaches a person, and what to do in each failure. It assumes the three services in [DEPLOY-WEB.md](DEPLOY-WEB.md), [DEPLOY-FACILITATOR.md](DEPLOY-FACILITATOR.md) and [DEPLOY-TOOL-SERVER.md](DEPLOY-TOOL-SERVER.md) are hosted, and that the rehearsal in [REHEARSAL.md](REHEARSAL.md) was run first.
 
-Nothing in this document has been run against a hosted service. The commands are written from the code and the deployment guides, and each one says what to expect so that a difference is noticed. This repository wires up no alerts of its own: the hooks below are what a monitor can read, and connecting one is the operator's step.
+Of the commands here, the host check is the one that has been run against hosted services (what it reported is in [HOSTING-VERCEL.md](HOSTING-VERCEL.md#live-deployment)); the drills, restores and rotations were not run against them. The commands are written from the code and the deployment guides, and each one says what to expect so that a difference is noticed. This repository wires up no alerts of its own: the hooks below are what a monitor can read, and connecting one is the operator's step.
 
 ## Who does what
 

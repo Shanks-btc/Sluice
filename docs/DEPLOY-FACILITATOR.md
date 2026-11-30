@@ -240,5 +240,5 @@ Tick each box yourself, in order. [FOUNDER-LOG.md](FOUNDER-LOG.md) has a copy to
 - The `SIGTERM` handler was tested by calling the same shutdown function in a test. On Windows a signal ends a process without running a handler, so the signal itself was not sent.
 - The crash tests kill the process with `SIGKILL` on a local chain behind a proxy that drops messages on purpose. A real RPC and a real disk can fail in ways that does not cover.
 - Rate limiting is kept in memory, per process (on Vercel, in the database, once for all copies). It stops a flood from one address; it is not a defence against many addresses.
-- The Vercel option has not been run on Vercel or Upstash. Its database was a stand-in that runs the same scripts in a different Lua engine.
+- The tests of the Vercel option were not run on Vercel or Upstash: their database was a stand-in that runs the same scripts in a different Lua engine. What was read from the deployed service is in [HOSTING-VERCEL.md, Live deployment](HOSTING-VERCEL.md#live-deployment).
 - No outside party has reviewed this service.

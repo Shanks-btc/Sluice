@@ -13,18 +13,23 @@
 //   --arg           one argument of the tool as name=value, text only; repeat it for each. (PowerShell 5 strips the quotes out of a JSON
 //                   argument, so there is no JSON form here.)
 //   --wait-seconds  how long to wait for the settlement (default 90; 0 does not wait)
+//   --show-response print the tool's whole answer, each line behind a bar
 //
 // THE OWNER OF THE KEY RUNS THIS. It refuses to run without SLUICE_APPROVE=paid-call, and SLUICE_MAX_QUSDC must be set: it is the most
 // this one call may pay. It sends no transaction and spends no QIE. The key signs on this machine and is never printed or sent.
 //
-// Exit code 0: paid and answered (settled, or not yet settled when the wait ended). 1: refused, or the call or the payment failed.
-// 2: the command was wrong, and nothing was signed.
+// A tool server may give its answer only once the payment has settled. While it cannot yet say, or when no answer comes back, the same
+// signed payment is sent again, up to three times. A second payment is never signed. Whatever the server did, the settlement is then read
+// from the facilitator, so that a payment that was taken is shown with its transaction.
+//
+// Exit code 0: paid and answered (settled, or not yet settled when the wait ended). 1: refused, or the call or the payment failed, or no
+// answer came (the payment may still have settled: the output says). 2: the command was wrong, and nothing was signed.
 import { exitWith } from "../../src/exit";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { Contract, Wallet, getAddress } from "ethers";
 import {
-  DEFAULT_TIMEOUT_SECONDS, PAYMENT_META_KEY, QUSDC_ADDRESS, X402_VERSION,
+  DEFAULT_TIMEOUT_SECONDS, ERRORS, PAYMENT_META_KEY, QUSDC_ADDRESS, X402_VERSION,
   intentDigest, newNonce, parsePaymentRequired, settlementOf, signIntent, toWire, toolIdOf,
 } from "@sluice/sdk";
 import type { Intent, PaymentPayload, PaymentRequirements, ToolResult } from "@sluice/sdk";
@@ -40,14 +45,24 @@ class UsageError extends Error {}
 const LOCAL = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/;
 const VALUE_FLAGS = new Set(["--server", "--from", "--payee", "--tool", "--arg", "--wait-seconds"]);
 const FINAL = new Set(["settled", "skipped", "expired", "failed"]);
+const HASH = /^0x[0-9a-fA-F]{64}$/;
+/** How often the same signed payment is sent again, and the wait between. The proxy and the web app do the same. */
+export const PAYMENT_RESENDS = 3;
+const RESEND_AFTER_MS = 4_000;
+const NOT_YET: ReadonlySet<string> = new Set([ERRORS.paymentPending, "payment_in_progress"]);
 
-type Args = { server: string; from: string; payee: string; tool: string; toolArgs: Record<string, string>; waitSeconds: number };
+type Args = { server: string; from: string; payee: string; tool: string; toolArgs: Record<string, string>; waitSeconds: number; showResponse: boolean };
 
 function parseArgs(argv: string[]): Args {
   const one: Record<string, string> = {};
   const toolArgs: Record<string, string> = {};
+  let showResponse = false;
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i] as string;
+    if (flag === "--show-response") {
+      showResponse = true;
+      continue;
+    }
     if (!VALUE_FLAGS.has(flag)) throw new UsageError(`unknown option ${flag.slice(0, 40)}`);
     const value = argv[++i];
     if (value === undefined || value.startsWith("--")) throw new UsageError(`${flag} needs a value`);
@@ -74,11 +89,22 @@ function parseArgs(argv: string[]): Args {
   };
   const wait = one["--wait-seconds"] ?? "90";
   if (!/^\d{1,3}$/.test(wait) || Number(wait) > 600) throw new UsageError("--wait-seconds must be a whole number from 0 to 600");
-  return { server, from: address("--from"), payee: address("--payee"), tool: one["--tool"] as string, toolArgs, waitSeconds: Number(wait) };
+  return { server, from: address("--from"), payee: address("--payee"), tool: one["--tool"] as string, toolArgs, waitSeconds: Number(wait), showResponse };
 }
 
 const short = (text: string, n = 240): string => (text.length > n ? `${text.slice(0, n)}…` : text);
-const textOf = (result: ToolResult): string => String((result.content as Array<{ type: string; text?: string }> | undefined)?.find((c) => c.type === "text")?.text ?? "").replace(/\s+/g, " ");
+/** Text that came from a server, as one line with nothing a terminal would act on, so that it cannot pass for a line of this command's own. */
+const oneLine = (text: string): string => text.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, " ");
+const textParts = (result: ToolResult): string[] => ((result.content as Array<{ type: string; text?: string }> | undefined) ?? []).filter((c) => c.type === "text").map((c) => String(c.text ?? ""));
+const textOf = (result: ToolResult): string => oneLine(textParts(result)[0] ?? "").replace(/\s+/g, " ");
+/** The whole answer, line by line: its text, or the structured content when there is no text. */
+const answerLines = (result: ToolResult): string[] => (textParts(result).join("\n") || JSON.stringify(result.structuredContent ?? null, null, 2)).split(/\r?\n/).map(oneLine);
+
+/** True when the server says it cannot yet tell whether this payment settled. */
+function notYet(result: ToolResult): boolean {
+  const code = (result.structuredContent as { error?: unknown } | undefined)?.error;
+  return result.isError === true && typeof code === "string" && NOT_YET.has(code);
+}
 
 export async function main(argv: string[], env: Env = process.env, io: PaidCallIo = {}): Promise<number> {
   const log = (line: string) => (io.log ?? console.log)(redact(line, env));
@@ -161,35 +187,70 @@ export async function main(argv: string[], env: Env = process.env, io: PaidCallI
     const id = intentDigest(router, intent, approval.chainId);
     log(`signed a payment of ${formatQusdc(amount)} QUSDC to ${intent.payee} for ${args.tool}; intent ${id}`);
     const payload: PaymentPayload = { x402Version: X402_VERSION, resource: required.resource, accepted, payload: { signature, authorization: toWire(intent) } };
-    const second = (await client.callTool({ ...params, _meta: { [PAYMENT_META_KEY]: payload } })) as ToolResult;
+
+    // The settlement is read from the facilitator named here, never from an address the server sent.
+    type Status = { status?: string; transaction?: string; reason?: string };
+    const ask = async (): Promise<Status | undefined> =>
+      (io.fetchImpl ?? fetch)(`${facilitator}/status/${id}`, { signal: AbortSignal.timeout(10_000) }).then((r) => (r.ok ? (r.json() as Promise<Status>) : undefined), () => undefined);
+    const waitForIt = async (): Promise<Status | undefined> => {
+      const until = Date.now() + args.waitSeconds * 1000;
+      let state = await ask();
+      while (args.waitSeconds > 0 && !(state?.status && FINAL.has(state.status)) && Date.now() < until) {
+        await sleep(2_000);
+        state = (await ask()) ?? state;
+      }
+      return state;
+    };
+    const transactionOf = (state: Status | undefined): string | undefined => (typeof state?.transaction === "string" && HASH.test(state.transaction) ? state.transaction : undefined);
+    const show = (state: Status | undefined): void => {
+      const transaction = transactionOf(state);
+      log(`settlement: ${short(oneLine(String(state?.status ?? "not known")), 40)}${transaction ? `, transaction ${transaction}` : ""}${state?.reason ? ` (${oneLine(String(state.reason)).slice(0, 160)})` : ""}`);
+      if (state?.status === "settled" && transaction) {
+        log(`record it: pnpm evidence:record --claim paid-call-settlement --tx ${transaction} --network ${approval.network} --router ${getAddress(router)} --tool ${args.tool}`);
+        log(`and the batch, once for each transaction: pnpm evidence:record --claim settle-batch --tx ${transaction} --network ${approval.network} --router ${getAddress(router)}`);
+      }
+    };
+
+    // The same signed payment goes again while the server cannot say, or does not answer. Nothing new is signed: that could pay twice.
+    const paid = { ...params, _meta: { [PAYMENT_META_KEY]: payload } };
+    let second: ToolResult | undefined;
+    for (let sent = 0; ; sent++) {
+      second = await (client.callTool(paid) as Promise<ToolResult>).catch(() => undefined);
+      if (second && !notYet(second)) break;
+      if (sent >= PAYMENT_RESENDS) break;
+      log(`${second ? "the server cannot yet say whether the payment settled" : "no answer came back"}; sending the same payment again (${sent + 1} of ${PAYMENT_RESENDS})`);
+      await sleep(RESEND_AFTER_MS);
+    }
+    if (!second || notYet(second)) {
+      log(`${second ? "the server still cannot say whether the payment settled" : "no answer came back"}, so there is no result. Do not pay a second time for this call: ${facilitator}/status/${id}`);
+      show(await waitForIt());
+      return 1;
+    }
     if (second.isError) {
-      log(`the call did not go through: ${short(parsePaymentRequired(second)?.error ?? textOf(second))}`);
+      log(`the call did not go through: ${short(oneLine(String(parsePaymentRequired(second)?.error ?? textOf(second))))}`);
       log(`check whether the facilitator holds the payment before paying again: ${facilitator}/status/${id}`);
+      const state = await ask();
+      if (state?.status === "settled") show(state); // refused here, and taken all the same: say so, with the transaction
       return 1;
     }
     log(`the tool answered: ${short(textOf(second))}`);
+    if (args.showResponse) {
+      log("response:");
+      for (const line of answerLines(second)) log(`  | ${line}`);
+    }
     const reply = settlementOf(second);
     if (!reply || reply.success !== true) {
       log(`the reply does not say the payment was accepted. Check before paying again: ${facilitator}/status/${id}`);
       return 1;
     }
 
-    // The settlement is read from the facilitator named here, never from an address the server sent.
-    type Status = { status?: string; transaction?: string; reason?: string };
-    const ask = async (): Promise<Status | undefined> =>
-      (io.fetchImpl ?? fetch)(`${facilitator}/status/${id}`, { signal: AbortSignal.timeout(10_000) }).then((r) => (r.ok ? (r.json() as Promise<Status>) : undefined), () => undefined);
-    const until = Date.now() + args.waitSeconds * 1000;
-    let state = await ask();
-    while (args.waitSeconds > 0 && !(state?.status && FINAL.has(state.status)) && Date.now() < until) {
-      await sleep(2_000);
-      state = (await ask()) ?? state;
-    }
+    const state = await waitForIt();
+    show(state);
     const status = state?.status ?? "not known";
-    log(`settlement: ${status}${state?.transaction ? `, transaction ${state.transaction}` : ""}${state?.reason ? ` (${state.reason.slice(0, 160)})` : ""}`);
-    if (status === "settled" && state?.transaction) {
-      log(`record it: pnpm evidence:record --claim paid-call-settlement --tx ${state.transaction} --network ${approval.network} --router ${getAddress(router)} --tool ${args.tool}`);
-      log(`and the batch, once for each transaction: pnpm evidence:record --claim settle-batch --tx ${state.transaction} --network ${approval.network} --router ${getAddress(router)}`);
-      return 0;
+    if (status === "settled" && transactionOf(state)) return 0;
+    if (status === "settled") {
+      log(`the facilitator says it settled and names no transaction. Do not pay again: ${facilitator}/status/${id}`);
+      return 1;
     }
     if (FINAL.has(status)) {
       log("the payment did not settle, so the payer was not charged by it.");

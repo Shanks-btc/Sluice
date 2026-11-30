@@ -11,7 +11,7 @@ import { readEnv } from "../../packages/facilitator/src";
 import { readToolServerEnv } from "../../examples/paid-tools/src";
 import { PUBLIC_ENV_NAMES } from "../../apps/web/src/lib/config";
 import { QUSDC_ADDRESS } from "../../src/guard";
-import { safeReaddir } from "../../src/secret-paths";
+import { safeEntries, safeReaddir } from "../../src/secret-paths";
 import { NOT_WRITTEN, wire } from "../../src/wire";
 
 const ROOT = join(__dirname, "..", "..");
@@ -229,17 +229,17 @@ describe("Hosting: the Railway guide's variables are the ones the code reads and
       ...pasted,
       SLUICE_RELAYER_KEY: FAKE_KEY,
       SLUICE_FACILITATOR_URL: "https://sluice-facilitator-production.up.railway.app",
-      SLUICE_FACILITATOR_CORS_ORIGINS: "https://sluice.vercel.app",
+      SLUICE_FACILITATOR_CORS_ORIGINS: "https://sluice-psi.vercel.app",
       SLUICE_FACILITATOR_HOST: "0.0.0.0",
     });
     expect(env).to.deep.include({ network: "mainnet", chainId: 1990, router: ROUTER, statePath: "/data/queue.jsonl", killFile: "/data/KILL", trustedProxyHops: 1, host: "0.0.0.0" });
-    expect(env.corsOrigins).to.deep.equal(["https://sluice.vercel.app"]);
+    expect(env.corsOrigins).to.deep.equal(["https://sluice-psi.vercel.app"]);
     expect(env.caps.dailyBudgetWei).to.equal(5n * 10n ** 17n);
     expect(env.publicUrl).to.equal("https://sluice-facilitator-production.up.railway.app");
     // The settings the Dockerfile and the guide agree on: the queue is on the volume at /data.
     expect(read("packages/facilitator/Dockerfile")).to.contain(`SLUICE_FACILITATOR_STATE=${env.statePath}`);
     // A wildcard, a path, plain http and a missing queue are each refused, which is what the guide says.
-    for (const bad of ["*", "https://sluice.vercel.app/", "http://sluice.vercel.app"]) {
+    for (const bad of ["*", "https://sluice-psi.vercel.app/", "http://sluice-psi.vercel.app"]) {
       expect(() => readEnv({ ...wired, ...pasted, SLUICE_RELAYER_KEY: FAKE_KEY, SLUICE_FACILITATOR_CORS_ORIGINS: bad }), bad).to.throw(/refusing to start/);
     }
     expect(() => readEnv({ ...wired, ...pasted, SLUICE_RELAYER_KEY: FAKE_KEY, SLUICE_FACILITATOR_STATE: "" })).to.throw(/SLUICE_FACILITATOR_STATE/);
@@ -254,12 +254,12 @@ describe("Hosting: the Railway guide's variables are the ones the code reads and
       ...pasted,
       SLUICE_PAYEE: BUILDER,
       SLUICE_FACILITATOR_URL: "https://sluice-facilitator-production.up.railway.app",
-      SLUICE_TOOLS_CORS_ORIGINS: "https://sluice.vercel.app",
+      SLUICE_TOOLS_CORS_ORIGINS: "https://sluice-psi.vercel.app",
       SLUICE_TOOLS_HOST: "0.0.0.0",
     });
     expect(env).to.deep.include({ network: "mainnet", chainId: 1990, router: ROUTER, payee: BUILDER, trustedProxyHops: 1 });
-    expect(env.corsOrigins).to.deep.equal(["https://sluice.vercel.app"]);
-    for (const bad of ["*", "https://sluice.vercel.app/path", "http://sluice.vercel.app"]) {
+    expect(env.corsOrigins).to.deep.equal(["https://sluice-psi.vercel.app"]);
+    for (const bad of ["*", "https://sluice-psi.vercel.app/path", "http://sluice-psi.vercel.app"]) {
       expect(() => readToolServerEnv({ ...wired, ...pasted, SLUICE_PAYEE: BUILDER, SLUICE_TOOLS_CORS_ORIGINS: bad }), bad).to.throw(/refusing to start/);
     }
     // Railway's private network is plain http, which the tool server refuses for the facilitator.
@@ -346,7 +346,7 @@ describe("Hosting: the commands in the guides use options the host check has", (
   it("every pnpm live:hostcheck line in the guides uses only --facilitator, --tools, --router and --origin", () => {
     expect([...optionsOfScript].sort()).to.deep.equal(["--facilitator", "--origin", "--router", "--tools"]);
     let seen = 0;
-    for (const file of ["docs/HOSTING-RAILWAY.md", "docs/HOSTING-VERCEL.md", "docs/OPERATIONS.md"]) {
+    for (const file of ["docs/HOSTING-RAILWAY.md", "docs/HOSTING-VERCEL.md", "docs/OPERATIONS.md", "docs/HOSTED-PAID-CALL.md", "README.md"]) {
       for (const m of read(file).matchAll(/^\s*pnpm live:hostcheck (.*)$/gm)) {
         seen += 1;
         for (const flag of (m[1] as string).match(/--[a-z]+/g) ?? []) expect(optionsOfScript.has(flag), `${file}: ${flag}`).to.equal(true);
@@ -359,5 +359,49 @@ describe("Hosting: the commands in the guides use options the host check has", (
   it("is a script in package.json", () => {
     const pkg = JSON.parse(read("package.json")) as { scripts: Record<string, string> };
     expect(pkg.scripts["live:hostcheck"]).to.equal("ts-node scripts/live/hostcheck.ts");
+  });
+});
+
+describe("Hosting: nothing points at an address that is not this project's", () => {
+  // The web app is served at sluice-psi.vercel.app. The same name without the suffix is an unrelated project's, so no file may name it.
+  // It is put together here, so that this file does not name it either.
+  const theirs = new RegExp(`(?<![\\w-])${["sluice", "vercel", "app"].join("\\.")}`, "i");
+  const TEXT = /\.(ts|tsx|js|jsx|mjs|cjs|json|md|mdx|yml|yaml|toml|sol|css|html|svg|txt|sh|ps1|xml|webmanifest|example)$|^(\.vercelignore|\.gitignore|\.dockerignore|Dockerfile)$/i;
+  const BUILT = ["node_modules", "dist", ".next", "artifacts", "cache", "generated", "typechain-types", "coverage"];
+  const walk = (dir: string): string[] =>
+    safeEntries(join(ROOT, dir)).flatMap((entry) => {
+      const path = dir ? `${dir}/${entry.name}` : entry.name;
+      // Of the folders whose names begin with a dot, only .github is looked into: the others are tools' own, or hold a run's state.
+      if (entry.isDirectory()) return BUILT.includes(entry.name) || (entry.name.startsWith(".") && entry.name !== ".github") ? [] : walk(path);
+      return TEXT.test(entry.name) ? [path] : [];
+    });
+
+  it("the README and the Vercel guide give the three addresses, the check with the right origin, the web project's name and the limits", () => {
+    for (const file of ["README.md", "docs/HOSTING-VERCEL.md"]) {
+      const text = read(file);
+      const from = text.indexOf("\n## Live deployment\n");
+      expect(from, `${file} has the section`).to.be.greaterThan(0);
+      const section = text.slice(from, text.indexOf("\n## ", from + 4));
+      for (const address of ["https://sluice-facilitator.vercel.app", "https://sluice-tools.vercel.app", "https://sluice-psi.vercel.app"]) expect(section, file).to.contain(`<${address}>`);
+      expect(section, file).to.match(/^pnpm live:hostcheck --facilitator https:\/\/sluice-facilitator\.vercel\.app --tools https:\/\/sluice-tools\.vercel\.app --origin https:\/\/sluice-psi\.vercel\.app --router 0x[0-9a-fA-F]{40}$/m);
+      expect(section, file).to.contain("project is named `sluice`").and.contain("production alias is `sluice-psi.vercel.app`");
+      expect(section, file).to.contain("Vercel's Hobby plan, Upstash's free plan and a relayer with a daily cap").and.contain("about 50 to 160 paid calls a day");
+      expect(section, file).to.contain("That is an estimate").and.contain("not measured on the platform");
+    }
+    // The estimate quoted is the one the guide works out.
+    expect(read("docs/HOSTING-VERCEL.md")).to.contain("**about 160 calls a day**").and.contain("**about 50 a day**");
+  });
+
+  it("no code, document, setting or workflow names the unrelated project's address", () => {
+    const files = walk("");
+    expect(files).to.include.members(["README.md", ".env.example", "docs/HOSTING-VERCEL.md", "docs/HOSTING-RAILWAY.md", "apps/web/src/lib/config.ts", "test/unit/hosting.test.ts", ".github/workflows/sluice-drain.yml"]);
+    const named = files.flatMap((file) => read(file).split("\n").flatMap((line, i) => (theirs.test(line) ? [`${file}:${i + 1}`] : [])));
+    expect(named).to.deep.equal([]);
+  });
+
+  it("controls: the rule catches the address, and leaves this project's three alone", () => {
+    const name = ["sluice", "vercel", "app"].join(".");
+    for (const bad of [`https://${name}`, `--origin https://${name}/`, name, `HTTP://${name.toUpperCase()}`]) expect(theirs.test(bad), bad).to.equal(true);
+    for (const good of ["https://sluice-psi.vercel.app", "https://sluice-tools.vercel.app", "https://sluice-facilitator.vercel.app", `https://my-${name}`]) expect(theirs.test(good), good).to.equal(false);
   });
 });

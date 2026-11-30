@@ -102,13 +102,14 @@ Read-only queries to `https://rpc1mainnet.qie.digital/` at blocks 11,996,097 to 
 ## 7. What was not tested
 
 - Anything on QIE mainnet beyond what the rows of `docs/EVIDENCE.md` show, and anything on the testnet. All of those rows
-  are founder-run. Among them: a start with no QIE (the payer held 0 QIE before the relayer's top-up of QIE); three paid
-  calls settled, 0.002 QUSDC for `dex_quote`, 0.005 for `contract_lookup` and 0.010 for `token_risk_check`; the builder's
-  withdrawal of 0.016830 QUSDC; and the payer's refund of 0.003 QUSDC. Each shows that it happened on that day. None shows
-  how often it works, how it behaves under load, or that it works for anyone else. No row records a session being authorised
-  or revoked or a hosted service, and there is no testnet row.
+  are founder-run. Among them: a start with no QIE (the payer held 0 QIE before the relayer's top-up of QIE); four paid
+  calls settled, 0.002 QUSDC for `dex_quote`, 0.005 for `contract_lookup` and 0.010 for `token_risk_check` on 2026-11-26,
+  and 0.002 for `dex_quote` again on 2026-11-30; the builder's withdrawal of 0.016830 QUSDC; and the payer's refund of
+  0.003 QUSDC. Each shows that it happened on that day. None shows how often it works, how it behaves under load, or that it
+  works for anyone else. No row records a session being authorised or revoked, or which server took a call, and there is no
+  testnet row.
 - Use by anyone outside the project. Every wallet in the mainnet rows is on the founder list, and `pnpm evidence:summary`
-  counted 0 paid calls, 0 distinct payers and 0 distinct builders from outside it on 2026-11-26.
+  counted 0 paid calls, 0 distinct payers and 0 distinct builders from outside it on 2026-11-30.
 - Signing with a real wallet (QIE Wallet or MetaMask). The web app's browser tests use a mock wallet that signs with
   throwaway keys, and no row says which program signed a transaction. Whether a real wallet can sign a transaction without
   sending it, which a start with no QIE from the web app needs, is unknown.
@@ -123,7 +124,7 @@ Read-only queries to `https://rpc1mainnet.qie.digital/` at blocks 11,996,097 to 
   an MCP client, the proxy or the wallet MCP made a call, or that a tool ran.
 - A facilitator run by anyone else, a public relayer under load, and the real network's behaviour with the relayer's transactions
   (ordering, delay, replacement). The facilitator was tested against a local chain and a local fork. The founder-run mainnet
-  rows, a start with no QIE and three settlements submitted by someone other than the payer, the payee and the signer, say
+  rows, a start with no QIE and four settlements submitted by someone other than the payer, the payee and the signer, say
   nothing about any of these.
 - The Claude and OpenAI directories and any other place a paid server might be listed. Nothing was listed anywhere.
 - Resolving `.qie` names. No documented on-chain read for QIE ID names was found, so nothing resolves them.
@@ -132,13 +133,20 @@ Read-only queries to `https://rpc1mainnet.qie.digital/` at blocks 11,996,097 to 
   context that follows `.dockerignore`.
 - A hosted facilitator or tool server. They were run as separate processes on a local chain and on a fork, behind a proxy that drops
   messages on purpose and with the process killed (SIGKILL) at three points of a batch's life. Nothing was run on a VPS or on
-  Railway, behind a real TLS proxy, or under real traffic. No mainnet row shows a hosted service.
-- The two services as Vercel functions. Nothing was run on Vercel, on Upstash or in GitHub Actions. Copies that run at once
-  were tried on a local chain against a stand-in database that runs the same scripts in Lua 5.3, where Redis runs 5.1. That the
-  platform hands a function the path that was asked for, how long a cold start takes, how Upstash counts a script against its
-  quota, and the platform's time limits in practice are all unknown. [HOSTING-VERCEL.md](HOSTING-VERCEL.md) lists them.
-  The guard that lets the two services share one database was tried against the same stand-in, and its daily command figures
-  were counted there.
+  Railway, behind a real TLS proxy, or under real traffic. No mainnet row shows a hosted service, and none could: a row shows a
+  transaction, not which server took the call.
+- The two services as Vercel functions, beyond their health reports and one paid call. Both are deployed
+  ([HOSTING-VERCEL.md, Live deployment](HOSTING-VERCEL.md#live-deployment)), and on 2026-11-30 `pnpm live:hostcheck` read their
+  `/health` and asked which origin may read it. One `dex_quote` call went through them that day, between founder wallets: it is
+  not counted as outside usage, and outside payers are still 0. The `paid-call-settlement` row of 2026-11-30 shows that the
+  payment settled. The tool's response was shown by the client in that run; the evidence file holds no record of it, and no row
+  shows which server took the call. The file holds no `settle-batch` row for that transaction. One call shows nothing about how
+  often it works, load, or two copies at once on the platform, and nothing in this repository records a kill switch drill or a
+  run of the GitHub sweeper there. Copies that run at once were tried on a local chain against a stand-in database that runs the
+  same scripts in Lua 5.3, where Redis runs 5.1. How long a cold start takes, how Upstash counts a script against its quota,
+  and the platform's time limits in practice are all unknown. [HOSTING-VERCEL.md](HOSTING-VERCEL.md) lists them. The guard that
+  lets the two services share one database was tried against the same stand-in, and its daily command figures were counted
+  there.
 - The `SIGTERM` handler as a signal. A signal ends a process on Windows without running a handler, so the shutdown function was
   called directly and the signal itself was not sent.
 - The explorer's verification, beyond one vault. The tests of `pnpm live:verify` use a stand-in that holds the endpoint's

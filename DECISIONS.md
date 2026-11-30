@@ -471,3 +471,29 @@ reasoning each. Anything the founder should reverse can be reversed without touc
 342. **`.env.example` gained the one new name and no value.** An existing test of the serverless handlers now accepts the sharing, since it runs both services on one stand-in database.
 343. **The test's limits on the length of the go-live mutation list moved from 60 to 120 to 139 to 180**, because the new entries brought it to 139. The lower limit is now the present number, so that dropping an entry fails the test, and the test also checks that no two entries share an id.
 344. **The steps for moving to two databases say to move while nothing is calling the tools.** The tool server's record of what each payment was used for is not carried over: the facilitator refuses a payment it already holds, so nothing is served twice, and a caller whose answer was still pending cannot fetch it.
+
+## The live deployment, and one paid call through it (2026-11-30)
+
+345. **The web app is written as `sluice-psi.vercel.app` everywhere.** The same name without the suffix is an unrelated project's, and a test fails if any code, document, setting or workflow names it. The test and this entry do not write that name.
+346. **"Live deployment" is a section of its own** in the README and in the Vercel guide, and says that the word there means deployed and answering, not the status of the same name. The status table's row for a deployment of the web app, marked Coming soon, was removed: none of the three statuses is true of it. The test that lists the README's sections gained the new one.
+347. **The host check's reading that the pages quote was taken for this change**, on 2026-11-30, with the router given as an option, so that no deployment record was read.
+348. **The limits are given as an estimate**: Vercel's Hobby plan, Upstash's free plan and a capped relayer, about 50 to 160 paid calls a day, set mostly by the database, worked out from assumptions and not measured on the platform.
+349. **Pages that said nothing had run on Vercel now say what was read from the deployment** and what this repository still records nothing about.
+350. **The paid call uses the payer's existing client**, which takes the hosted addresses through its options and settings. It was changed in one respect that the hosted tool server needs: while the server says the payment is pending or in progress, or does not answer, the same signed payment is sent again, three times at most, four seconds apart, as the proxy and the web app do, and no second payment is signed. It then reads the facilitator's status, and shows the transaction of a payment that was taken even when no answer came.
+351. **What a server says cannot pass for a line of the client's.** Control and format characters are taken out of it, the whole answer (`--show-response`) is printed behind a bar, a transaction is printed only if it is 32 bytes of hex, and the page's block takes only a line that is exactly the client's own.
+352. **`client:owner` waits 150 seconds for the facilitator**, longer than its function may run, where it waited 15, and says that a signed request may still be carried out when no answer comes back.
+353. **The deposit is a block of its own and is never made by the paying block.** It moves exactly the call's price. It was needed when the page was written, because the payer's prepaid balance was 0.
+354. **The paying block holds the key in the environment for one command**, clears any RPC setting left in the window, records only a `paid-call-settlement` and only after the client's own settled line, asks the recorder up to five times, and never pays again to get a row.
+355. **The router, the payee and the price are written into the page**, not read from the server, so that a server that names another payee or asks more is refused before anything is signed.
+356. **The blocks ask Node to use IPv4 first**, and put the window's own setting back: on the machine this was written on, some connections time out without it.
+357. **The blocks are run by a test in Windows PowerShell with a stand-in for `pnpm`**, skipped where there is no Windows PowerShell. The page names no person.
+
+## A recorded call through the hosted services (2026-11-30)
+
+358. **The pages say what the evidence file holds: 14 mainnet rows.** Two rows were expected for the call, and the file had one, the `paid-call-settlement`; it had no `settle-batch` row for that transaction. The row was not recorded as part of this change, since nothing was asked to be written into the file. A dry run of the recorder, which writes nothing, accepted the claim.
+359. **That the call went through the hosted services is stated as how it was run, not as something its row shows.** The pages say that the row shows the settlement, that the client showed the tool's response in that run, and that no row shows which server took the call. The Vercel guide adds what the facilitator's own health report gave that day: the row's block as its last settlement.
+360. **It is called a founder-wallet call, not outside use**, and outside payers are stated as 0. The summary the pages quote was run again on 2026-11-30.
+361. **The tests count the figures from the evidence file**: paid calls, batches, withdrawals, rows, dates, tools, amounts, whether any payer is outside, and whether the hosted call is the latest. One function lists what does not hold, and its controls add rows in memory, so the real file is never written by a test.
+362. **The hosted call's transaction is written in the test**, because which call went through the hosted services is not something the file can say.
+363. **The paid-call page says that its block records the settlement row only**, and gives the command for the batch. The block was not changed.
+364. **The local-run page no longer gives a number of paid-call settlements**, since a row with its addresses and one of its amounts did not come from it.
