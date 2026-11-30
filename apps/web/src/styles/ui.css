@@ -48,6 +48,7 @@
   transform: translateY(-1px);
 }
 .btn-soft {
+  border-radius: var(--r-md);
   background: var(--soft-btn);
   color: var(--soft-btn-fg);
   border-color: var(--border);
@@ -223,7 +224,7 @@
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.5;
   padding: 3px 10px;
   border-radius: var(--r-pill);
@@ -283,7 +284,7 @@
   justify-self: start;
   display: inline-flex;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.5;
   padding: 3px 10px;
   border-radius: var(--r-pill);
@@ -323,55 +324,6 @@
   color: var(--error-fg);
 }
 
-/* Callout: the risks box */
-.callout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
-  border-radius: var(--r-lg);
-  padding: var(--space-5);
-  background: var(--warn-bg);
-  color: var(--warn-fg);
-  border: 1px solid var(--border-strong);
-}
-.callout a {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.callout-eye {
-  color: inherit;
-}
-.callout-title {
-  font-size: clamp(26px, 3vw, 36px);
-}
-.callout-kv {
-  background: var(--surface);
-}
-.callout-kv dt,
-.callout-kv dd {
-  color: var(--fg);
-}
-.callout-list {
-  padding-left: 22px;
-  display: grid;
-  gap: 6px;
-}
-.callout-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-5);
-}
-.callout-links a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-}
-@media (min-width: 640px) {
-  .callout {
-    padding: var(--space-7);
-  }
-}
-
 /* Stat tiles */
 .stats {
   display: grid;
@@ -391,7 +343,7 @@
 .stat-value {
   font-family: var(--font-heading);
   font-size: clamp(30px, 3.4vw, 40px);
-  font-weight: 300;
+  font-weight: 500;
   line-height: 1.15;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
@@ -575,7 +527,7 @@ fieldset {
 }
 .table th {
   text-align: left;
-  font-weight: 600;
+  font-weight: 500;
   font-size: 13px;
   color: var(--fg-muted);
   padding: var(--space-4) var(--space-4) var(--space-3);
@@ -865,7 +817,7 @@ p.empty {
 }
 .facts dt {
   min-width: 64px;
-  font-weight: 600;
+  font-weight: 500;
 }
 .facts dd {
   margin: 0;
@@ -1045,7 +997,6 @@ code {
 }
 .steps-lined strong {
   display: block;
-  font-weight: 600;
 }
 .steps-lined .muted {
   display: block;
@@ -1216,7 +1167,7 @@ code {
 }
 .tool-card-category {
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--fg-muted);
 }
 .tool-card-name {
@@ -1226,7 +1177,7 @@ code {
 .tool-card-amount {
   font-family: var(--font-heading);
   font-size: 34px;
-  font-weight: 300;
+  font-weight: 500;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
@@ -1331,6 +1282,7 @@ code {
 }
 .health-value {
   font-family: var(--font-heading);
+  font-weight: 500;
   font-size: 22px;
   line-height: 1.25;
   overflow-wrap: anywhere;

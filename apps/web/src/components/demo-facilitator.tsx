@@ -63,7 +63,7 @@ export function FacilitatorPanel() {
   return (
     <div className="card card-solid stack" data-testid="facilitator-panel">
       <h3 className="h-card">Connect to a Sluice facilitator</h3>
-      <p className="muted">Paste the address of a facilitator to read its health and the state of an intent. This panel only reads. It sends no payment and holds no key.</p>
+      <p className="muted">Read a facilitator&apos;s health and one intent&apos;s state. It only reads: no payment, no key.</p>
 
       <fieldset className="stack networks">
         <legend className="label">Network you are checking</legend>

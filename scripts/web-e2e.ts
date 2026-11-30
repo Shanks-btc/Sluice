@@ -251,19 +251,15 @@ async function main(): Promise<void> {
 
     await check("the landing page shows the evidence file's mainnet rows and no other transaction, or says there are none and labels the fork sample as not mainnet", async () => {
       const page = await open(plain, A);
-      assert.match(await text(page, "hero-status"), new RegExp(`mainnet rows in the evidence file: ${onMainnet.length}[,.]`));
-      if (onMainnet.length > 0) {
-        // The count never stands alone: how many of the rows are the project's own is said beside it and under the transactions.
-        assert.match(await text(page, "hero-status"), /them about the project's own wallets/);
-        assert.match(await text(page, "proof-own"), /about the project's own wallets, by the founder list/);
-      }
+      // The rows never stand alone: how many of them are the project's own is said under them.
+      if (onMainnet.length > 0) assert.match(await text(page, "proof-own"), /about the project's own wallets, by the founder list/);
       const links = await page.locator('a[href*="mainnet.qie.digital/tx"]').evaluateAll((els) => els.map((e) => e.getAttribute("href")));
       if (onMainnet.length === 0) {
         assert.match(await text(page, "proof-empty"), /No mainnet transactions recorded yet/);
         assert.match(await text(page, "fork-sample"), /Sample from a local fork — not mainnet/);
         assert.deepEqual(links, []);
       } else {
-        const shown = Math.min(onMainnet.length, 6);
+        const shown = Math.min(onMainnet.length, 4);
         assert.equal(await page.locator('[data-testid="proof-strip"] li[data-kind="mainnet"]').count(), shown);
         assert.equal(await page.getByTestId("proof-empty").count(), 0);
         assert.equal(await page.getByTestId("fork-sample").count(), 0);
@@ -274,7 +270,7 @@ async function main(): Promise<void> {
     });
 
     await check("no status badge says Live, and every badge is one of the README's words", async () => {
-      const page = await open(plain, A);
+      const page = await open(plain, `${A}/status`);
       const statuses = await page.locator("[data-status]").evaluateAll((els) => els.map((e) => e.getAttribute("data-status")));
       assert.ok(statuses.length >= 4);
       for (const s of statuses) assert.ok(["Tested on a fork", "Coming soon"].includes(String(s)), `badge says ${s}`);
@@ -282,13 +278,31 @@ async function main(): Promise<void> {
       await page.close();
     });
 
-    await check("the landing page has the differs table, the risks box with the QUSDC finding, and says the scheme is not an official x402 one", async () => {
+    await check("the landing page warns of QUSDC's admin, the docs hold the differs table, and the docs, the spec and the security page say the scheme is not an official x402 one", async () => {
+      const home = await open(plain, A);
+      assert.match(await home.locator("body").innerText(), /QUSDC.s admin can burn balances/);
+      assert.equal(await home.getByTestId("differs-table").count(), 0);
+      await home.close();
+      const docs = await open(plain, `${A}/docs`);
+      assert.equal(await docs.locator('[data-testid="differs-table"] tbody tr').count(), 8);
+      await docs.close();
+      const risks = await open(plain, `${A}/docs/risks`);
+      assert.match(await risks.locator("body").innerText(), /QUSDC's admin can burn any holder's balance/);
+      assert.match(await risks.locator("body").innerText(), /0xdC20F1fee9e03184ddabcCe96F01E3c570E43D45/);
+      await risks.close();
+      for (const path of ["/docs", "/docs/spec", "/security"]) {
+        const page = await open(plain, A + path);
+        assert.match(await page.locator("body").innerText(), /not an official x402 scheme/, path);
+        await page.close();
+      }
+    });
+
+    await check("the footer has no line under its card, and names the network beside the addresses only when the site has them", async () => {
       const page = await open(plain, A);
-      assert.equal(await page.locator('[data-testid="differs-table"] tbody tr').count(), 8);
-      const risks = await text(page, "risks-box");
-      assert.match(risks, /QUSDC's admin can burn any holder's balance/);
-      assert.match(risks, /0xdC20F1fee9e03184ddabcCe96F01E3c570E43D45/);
-      assert.match(await page.locator("body").innerText(), /not an official x402 scheme/);
+      const footer = await page.locator("footer").innerText();
+      assert.match(footer, /Let agents pay for your tools\./);
+      assert.doesNotMatch(footer, /©|MIT|Hackathon|Claude|x402/);
+      assert.equal(await page.getByTestId("footer-contracts").count(), 0);
       await page.close();
     });
 
@@ -317,10 +331,15 @@ async function main(): Promise<void> {
         assert.equal(await page.getByTestId(`evidence-${network}-empty`).count(), held.length === 0 ? 1 : 0, `${network} empty state`);
         assert.equal(await page.getByTestId(`evidence-${network}-own`).count(), held.length === 0 ? 0 : 1, `${network} says whose rows they are`);
       }
+      // How to check the contracts is there, closed until asked for.
+      await page.locator('[data-testid="evidence-contracts"] summary').click();
       assert.match(await text(page, "vault-source"), /pnpm live:vaultcheck/);
       assert.match(await text(page, "summary-empty"), /No router is configured/);
       assert.equal(await page.getByTestId("paid-calls").count(), 0);
       assert.match(await page.locator("body").innerText(), /pnpm evidence:check/);
+      const head = (await page.locator(".page-head").innerText()).replace(/\s+/g, " ");
+      assert.match(head, new RegExp(`Verified rows: mainnet ${onMainnet.length}[,;]`));
+      if (onMainnet.length > 0) assert.match(head, /project's own wallets/);
       await page.close();
     });
 

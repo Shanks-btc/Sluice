@@ -3,8 +3,7 @@
 /* A page's heading */
 .page-head {
   position: relative;
-  padding: clamp(40px, 6vw, 80px) 0 var(--space-6);
-  background: linear-gradient(180deg, var(--surface) 0%, var(--bg) 100%);
+  padding: clamp(40px, 7vw, 104px) 0 var(--space-7);
 }
 .page-head-inner {
   position: relative;
@@ -14,10 +13,28 @@
   justify-items: start;
   gap: var(--space-4);
 }
+/* One calm column: a lede of two short lines at most */
 .page-lede {
-  max-width: 43rem;
+  max-width: 520px;
   font-size: var(--fs-lead);
-  color: var(--fg-secondary);
+  line-height: 1.4;
+  color: var(--fg-muted);
+}
+.page-lede p + p {
+  margin-top: var(--space-2);
+}
+.needs {
+  margin: var(--space-1) 0;
+  padding-left: 22px;
+}
+.own-note {
+  display: grid;
+  gap: var(--space-1);
+  max-width: var(--measure);
+}
+.check-contracts > summary {
+  cursor: pointer;
+  font-weight: 500;
 }
 .page-body {
   padding-top: var(--space-5);
@@ -93,7 +110,7 @@
   max-width: 100%;
 }
 .wallet-line > p {
-  flex: 1 1 260px;
+  flex: 1 1 100%;
 }
 .wallet-icon {
   display: inline-grid;
@@ -182,8 +199,27 @@
 .disclosure > summary {
   display: flex;
   align-items: center;
+  gap: var(--space-3);
   min-height: 44px;
   margin-bottom: var(--space-4);
+  list-style: none;
+  cursor: pointer;
+}
+.disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+/* A chevron after the words says there is more to open. */
+.disclosure > summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-right: 2px solid currentcolor;
+  border-bottom: 2px solid currentcolor;
+  rotate: 45deg;
+}
+.disclosure[open] > summary::after {
+  rotate: 225deg;
 }
 .summary-title {
   cursor: pointer;
@@ -300,7 +336,7 @@
   margin: var(--space-4) 0 var(--space-1);
   padding: 0 var(--space-3);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--fg-muted);
 }
 .docs-group:first-child .docs-group-title {
@@ -330,7 +366,7 @@
 .docs-drawer li a[aria-current="page"] {
   background: var(--surface);
   color: var(--fg);
-  font-weight: 600;
+  font-weight: 500;
   box-shadow: var(--shadow-low);
 }
 .docs-drawer {
@@ -601,7 +637,7 @@
 }
 .prose th {
   text-align: left;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--fg);
   background: var(--surface-soft);
   padding: 10px var(--space-4);
@@ -622,6 +658,31 @@
 }
 .prose .align-right {
   text-align: right;
+}
+
+/* The comparison with other work, on the documents page */
+.differs-table {
+  min-width: 900px;
+}
+.differs-table td {
+  min-width: 190px;
+}
+/* As cards, a cell of this table holds running text with names in code, so its label sits above it and the text flows as text: laid out
+   as a row, each run of the sentence would become a column of its own. */
+@media (max-width: 899px) {
+  .differs-table,
+  .differs-table td {
+    min-width: 0;
+  }
+  .differs-table td {
+    display: block;
+    text-align: left;
+  }
+  .differs-table td::before {
+    display: block;
+    margin-bottom: 2px;
+    font-weight: 500;
+  }
 }
 
 /* A long page with its list of sections: the terms, the privacy notice and the security page */
@@ -649,7 +710,7 @@
 .page-toc-title {
   padding: 0 var(--space-3) var(--space-1);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--fg-muted);
 }
 .page-toc ol {

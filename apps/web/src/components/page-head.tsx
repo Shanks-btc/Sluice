@@ -1,13 +1,11 @@
 import type { ReactNode } from "react";
+import { GrainShape } from "./ui/grain-shape";
 import { Squares } from "./ui/pill";
 
 export function PageHead({ eyebrow, title, children }: { eyebrow: string; title: string; children?: ReactNode }) {
   return (
     <header className="page-head">
-      <div className="shapes shapes-quiet" aria-hidden="true">
-        <span className="shape shape-a" />
-        <span className="shape shape-b" />
-      </div>
+      <GrainShape kind="step" tone="sky" className="head-shape" />
       <div className="wrap page-head-inner">
         <p className="pill">
           <Squares />

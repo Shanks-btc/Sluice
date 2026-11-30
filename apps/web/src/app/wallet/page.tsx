@@ -12,9 +12,7 @@ export default function WalletPage() {
   return (
     <>
       <PageHead eyebrow="For agents and their owners" title="Wallet and agent budgets">
-        <p>
-          Fund the router, set what an agent key may spend, and take it back. Every action shows what your wallet will be asked to sign before it opens. This page never asks for a private key or a seed phrase.
-        </p>
+        <p>Fund the router, set agent limits, take funds back. This page never asks for a private key or seed phrase.</p>
       </PageHead>
       <div className="wrap stack gap-xl page-body">
         <WalletProvider>

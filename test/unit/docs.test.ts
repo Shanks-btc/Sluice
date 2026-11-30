@@ -79,6 +79,7 @@ describe("Docs: the files that must exist", () => {
     "docs/TRY-IT-BUILDER.md",
     "docs/TRY-IT-AGENT.md",
     "docs/OUTREACH.md",
+    "docs/FAQ.md",
     "design/PALETTE.md",
     "apps/web/package.json",
     "packages/sdk/README.md",

@@ -106,7 +106,7 @@ export function StatusView({ status }: { status: ServiceStatus }) {
 
           <section className="stack" aria-labelledby="rpc-status">
             <h2 id="rpc-status" className="h-section">QIE endpoints</h2>
-            <p className="muted">Each is asked for its chain id. Pages read through the earliest in the list that answers with the right one and fall back to the others.</p>
+            <p className="muted">Pages read through the earliest endpoint with the right chain id, then fall back.</p>
             <div className="table-wrap">
               <table className="table" data-testid="rpc-status">
                 <thead>

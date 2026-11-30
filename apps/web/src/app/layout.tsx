@@ -15,7 +15,6 @@ import { NetworkStatus, StatusDotPending } from "../components/network-status";
 import { ToastProvider } from "../components/ui/toast";
 import { SITE_DESCRIPTION, SITE_TITLE } from "../content/copy";
 import { loadConfigFromProcess } from "../lib/config";
-import { content } from "../lib/content";
 import { fontClasses } from "./fonts";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -33,7 +32,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#e8f4fc" },
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
     { media: "(prefers-color-scheme: dark)", color: "#0a121c" },
   ],
 };
@@ -63,11 +62,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               }
             />
             <main id="main">{children}</main>
-            <Footer
-              repoUrl={config.repoUrl}
-              deployed={content.evidence.rows.some((r) => r.network === "mainnet" && r.event === "Deployed")}
-              contracts={{ router: config.router, vault: config.vault, network: config.network }}
-            />
+            <Footer repoUrl={config.repoUrl} contracts={{ router: config.router, vault: config.vault, network: config.network }} />
           </ToastProvider>
         </ConfigProvider>
       </body>

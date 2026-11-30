@@ -13,8 +13,6 @@ import { claimParts, claimTypes, evidenceStats, heroLabel } from "../../../apps/
 import { highlight } from "../../../apps/web/src/lib/highlight";
 import { dotFor, dotLabel } from "../../../apps/web/src/lib/network-status";
 import type { ServiceStatus } from "../../../apps/web/src/lib/service-status";
-import { STILL_COUNTING, glanced } from "../../../apps/web/src/lib/summary-handler";
-import type { SummaryAnswer } from "../../../apps/web/src/lib/summary-handler";
 import { categoriesOf, filterTools } from "../../../apps/web/src/lib/tool-catalogue";
 import { h, html, textOf } from "../../../apps/web/test-support/render";
 
@@ -63,38 +61,34 @@ describe("Web interface: the figures from the evidence rows", () => {
   });
 });
 
-describe("Web interface: the landing page's glance at the chain count", () => {
-  const complete = (toBlock: number): SummaryAnswer => ({ state: "ok", router: own, listVersion: 1, founderWallets: 1, fromBlock: 0, toBlock, settledEvents: 0, excluded: 0, paidCalls: 0, distinctPayers: 0, distinctBuilders: 0, amountUnits: "0" });
+describe("Web interface: the landing page stays short", () => {
+  const source = (path: string) => readFileSync(join(root, "apps", "web", "src", ...path.split("/")), "utf8");
+  const words = (s: string) => s.trim().split(/\s+/).length;
 
-  it("stops waiting for a slow count and says so, shows no figure, and shows the count once it has finished", async () => {
-    let finish: (a: SummaryAnswer) => void = () => undefined;
-    let reads = 0;
-    let t = 0;
-    const read = glanced(() => (reads++, new Promise<SummaryAnswer>((resolve) => (finish = resolve))), { ttlMs: 1_000, waitMs: 20, now: () => t });
-    expect(await read()).to.deep.equal(STILL_COUNTING);
-    expect(JSON.stringify(STILL_COUNTING)).to.not.contain("paidCalls");
-    finish(complete(7));
-    await new Promise((r) => setImmediate(r));
-    expect(await read()).to.deep.equal(complete(7));
-    expect(reads, "a count under its age limit is not read again").to.equal(1);
-    // Past the limit it reads again; while that runs it shows the last complete count, which says its own block.
-    t = 5_000;
-    expect(await read()).to.deep.equal(complete(7));
-    expect(reads).to.equal(2);
+  it("has one short line under the headline, and at most four panels of a title, one sentence and three chips", () => {
+    const page = source("app/page.tsx");
+    expect(page).to.contain('<p className="hero-sub">Let AI agents pay for your MCP tools per request, in QUSDC on QIE. No subscriptions, no API keys.</p>');
+    const panels = page.split("<Panel").slice(1);
+    expect(panels.length).to.be.within(1, 4);
+    for (const panel of panels) {
+      const title = /title="([^"]+)"/.exec(panel)![1]!;
+      const text = /text="([^"]+)"/.exec(panel)![1]!;
+      expect(words(title), title).to.be.at.most(8);
+      expect(words(text), text).to.be.at.most(25);
+      expect(text.match(/[.!?](\s|$)/g), text).to.have.length(1);
+      expect(panel.match(/\{ icon: /g), title).to.have.length(3);
+    }
   });
 
-  it("passes on an answer that says there is no count, and does not keep it", async () => {
-    let reads = 0;
-    const no: SummaryAnswer = { state: "unavailable", reason: "The chain could not be read just now, so no count is shown." };
-    const read = glanced(async () => (reads++, no), { ttlMs: 60_000, waitMs: 1_000 });
-    expect(await read()).to.deep.equal(no);
-    expect(await read()).to.deep.equal(no);
-    expect(reads).to.equal(2);
+  it("leaves the message formats and the router's internals to the documents", () => {
+    for (const file of ["app/page.tsx", "components/home/flow-steps.tsx", "components/home/previews.tsx", "components/footer.tsx"]) {
+      expect(source(file), file).to.not.match(/EIP-712|x402|PaymentRequired|batchSettle|_meta/);
+    }
   });
 });
 
 describe("Web interface: what may be shown as working", () => {
-  const mainnet = { chainId: 1990, realFunds: true };
+  const mainnet = { chainId: 1990, realFunds: true, production: true };
   const base = (over: Partial<ServiceStatus> = {}): ServiceStatus => ({
     checkedAt: 1_800_000_000_000,
     chainId: 1990,
@@ -115,10 +109,15 @@ describe("Web interface: what may be shown as working", () => {
     expect(dotFor(mainnet, base({ overall: "down" })).text).to.contain("not answering");
   });
 
-  it("calls it Mainnet only for QIE mainnet with real funds", () => {
+  it("calls it Mainnet only for QIE mainnet with real funds, and Local only outside a production build", () => {
     expect(dotLabel(mainnet)).to.equal("Mainnet");
-    expect(dotLabel({ chainId: 1990, realFunds: false })).to.equal("Local");
-    expect(dotLabel({ chainId: 1983, realFunds: false })).to.equal("Testnet");
+    expect(dotLabel({ ...mainnet, production: false })).to.equal("Mainnet");
+    expect(dotLabel({ chainId: 1990, realFunds: false, production: false })).to.equal("Local");
+    expect(dotLabel({ chainId: 1983, realFunds: false, production: true })).to.equal("Testnet");
+    // A published build set to anything else is neither: it is not on mainnet, and it is not somebody's local machine.
+    for (const network of [{ chainId: 1990, realFunds: false }, { chainId: 31337, realFunds: false }]) {
+      expect(dotLabel({ ...network, production: true })).to.equal("Test chain");
+    }
     expect(frameLabel(true)).to.equal("Live");
     expect(frameLabel(false)).to.equal("Sandbox");
   });

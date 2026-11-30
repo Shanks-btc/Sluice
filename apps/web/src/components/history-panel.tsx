@@ -3,7 +3,7 @@
 // revoked), with an explorer link on each row, pages of ten, a "Load older" step, and a CSV file of the person's own history.
 // Nothing is stored and nothing is asked of a server: the events are the record. The file is made in the browser and goes nowhere.
 import { useCallback, useEffect, useState } from "react";
-import { CSV_HEADER, attachTimestamps, csvFilename, paginate, readHistory, rowLink, toCsv } from "../lib/history";
+import { attachTimestamps, csvFilename, paginate, readHistory, rowLink, toCsv } from "../lib/history";
 import type { HistoryRow, HistoryScan } from "../lib/history";
 import { formatUsdc, formatUtc, shortAddress } from "../lib/format";
 import type { ChainReader } from "../lib/reads";
@@ -63,7 +63,7 @@ export function HistoryPanel({ reader, account, refreshKey = 0 }: { reader: Chai
     <section className="stack" aria-labelledby="history-title" data-testid="history">
       <h2 id="history-title" className="h-section">Activity</h2>
       <p className="muted">
-        Read from the router&apos;s and the vault&apos;s own events for this wallet. It lists deposits, payments for tool calls, what you earned as a builder, refunds, withdrawals, and agent keys authorised or revoked.
+        From the chain&apos;s events: deposits, payments for tool calls, what you earned as a builder, refunds, withdrawals, and agent keys authorised or revoked.
       </p>
       {error ? <p className="banner banner-error" role="alert" data-testid="history-error">{error}</p> : null}
       {loading && rows.length === 0 ? <Skeleton text="Reading the chain's events…" testid="history-loading" /> : null}
@@ -120,7 +120,7 @@ export function HistoryPanel({ reader, account, refreshKey = 0 }: { reader: Chai
             <button type="button" className="btn btn-dark btn-sm" onClick={download} data-testid="history-csv">Download CSV</button>
           </div>
           <p className="muted">
-            {scan?.reachedStart ? "This reaches the router's first block." : `This is the latest stretch of the chain (from block ${scan?.fromBlock.toLocaleString("en-US") ?? "?"}), not its whole history.`} The CSV holds the {rows.length} {rows.length === 1 ? "row" : "rows"} loaded, with the columns {CSV_HEADER.join(", ")}.
+            {scan?.reachedStart ? "This reaches the router's first block." : `The latest blocks only, from ${scan?.fromBlock.toLocaleString("en-US") ?? "?"}.`} The CSV holds the {rows.length} loaded {rows.length === 1 ? "row" : "rows"}.
           </p>
         </>
       ) : null}

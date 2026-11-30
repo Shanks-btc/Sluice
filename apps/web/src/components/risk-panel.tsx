@@ -127,9 +127,7 @@ export function RiskPanel() {
   return (
     <div className="card card-solid stack" data-testid="risk-panel">
       <h3 className="h-card">Risk check for a token</h3>
-      <p className="muted">
-        Reads a token on QIE mainnet and reports what its admin can do to holders: proxy, owner, roles, and who can burn or mint. It is the same read-only logic as the paid example tool. It sends nothing, and it is not a security review.
-      </p>
+      <p className="muted">See what a token&apos;s admin can do to holders: owner, roles, burn and mint. Read-only, not a security review.</p>
       <div className={address && !valid ? "field field-error" : "field"}>
         <label htmlFor="risk-address">Token address</label>
         <input id="risk-address" value={address} onChange={(e) => setAddress(e.target.value.trim())} autoComplete="off" spellCheck={false} />

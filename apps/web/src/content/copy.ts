@@ -13,55 +13,6 @@ export const IDEA_SENTENCES = [
 export const SITE_TITLE = "Sluice";
 export const SITE_DESCRIPTION = IDEA;
 
-export const HOW_STEPS = [
-  {
-    title: "A builder wraps a tool with the SDK",
-    body: "Put a price in QUSDC and a payee on an MCP tool. A call that arrives without payment is answered with the price, in the x402-over-MCP message format.",
-  },
-  {
-    title: "An agent pays per call in QUSDC",
-    body: "The agent's payment proxy checks the price against the budget its owner set, signs an intent with a session key, and retries the call. No subscription and no API key.",
-  },
-  {
-    title: "Payments settle in batches on QIE",
-    body: "A facilitator submits many signed intents in one transaction. The router moves balances, and QUSDC leaves it when a builder withdraws or a payer refunds.",
-  },
-] as const;
-
-export const PROBLEMS = [
-  "A monthly plan and an API key need a human to sign up first.",
-  "A card payment has minimums and fees that make a price of a fraction of a cent impossible.",
-  "One on-chain transfer per call means a wallet signature and a transaction for every call.",
-  "An agent holding a wallet key with no limit can spend everything it can reach.",
-] as const;
-
-export const SAFETY = [
-  {
-    title: "Contracts that cannot be changed",
-    body: "There is no proxy, no pause, no delegatecall and no selfdestruct. A test reads the compiled bytecode and fails if any of them appears.",
-  },
-  {
-    title: "A fee capped in code",
-    body: "The fee comes out of the builder's side, and the contract refuses anything above 2% (200 basis points). A payer always pays exactly the signed amount.",
-  },
-  {
-    title: "An owner with two powers",
-    body: "The owner can set the fee within the cap and change who is credited with it. The owner cannot move, freeze or take anyone's balance.",
-  },
-  {
-    title: "Agent keys with limits on chain",
-    body: "A session key has a budget, a cap per call, an expiry and a list of tools. The vault enforces them in the transaction that settles the payment, and a key cannot raise its own limits.",
-  },
-  {
-    title: "No open allowance",
-    body: "A deposit approves exactly the amount deposited, so no standing allowance is left open to the router.",
-  },
-  {
-    title: "Leave at any time",
-    body: "A payer can refund the unspent balance and a builder can withdraw earnings, with no delay, no pause and no one to ask. With no QIE, a signed request sent by a relayer does the same.",
-  },
-] as const;
-
 export const QUSDC_FINDING = {
   heading: "QUSDC's admin can burn any holder's balance",
   body: "This risk is in QUSDC, not in Sluice. Read from QIE mainnet on 2026-11-18 with read-only calls: the token has a role, VAULT_ROLE, that allows burning the QUSDC held by any account with no approval from that account, and the account that holds the admin role can grant that role to any address, itself included.",

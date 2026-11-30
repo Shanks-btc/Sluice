@@ -96,6 +96,7 @@ export function SecurityView({ sessionCapUnits, networkLabel, depth }: { session
               <li key={o} className="card card-solid card-sm">{o}</li>
             ))}
           </ul>
+          <p data-testid="scheme-note">Sluice&apos;s payment scheme is an independent scheme. It is not an official x402 scheme.</p>
           <p>
             <Link className="link" href="/docs/risks">All the risks</Link> · <Link className="link" href="/terms">Terms</Link> · <Link className="link" href="/privacy">Privacy</Link> · <Link className="link" href="/status">Status</Link>
           </p>

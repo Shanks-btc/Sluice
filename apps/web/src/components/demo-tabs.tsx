@@ -24,7 +24,7 @@ export function DemoTabs({ live, sandbox, initial = "live" }: { live: ReactNode;
           panel: (
             <div className="stack gap-lg">
               <p className="banner banner-info" data-testid="sandbox-banner">
-                Sandbox: simulated, no wallet, no chain, no funds. What it shows is built from the messages in the spec&apos;s test vectors. It is not a record of anything that happened, and nothing here is counted as evidence.
+                Sandbox: simulated, no wallet, no chain, no funds. Built from the spec&apos;s test vectors; nothing here is counted as evidence.
               </p>
               {sandbox}
             </div>

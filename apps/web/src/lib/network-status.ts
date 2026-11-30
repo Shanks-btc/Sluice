@@ -7,10 +7,20 @@ export type DotState = "ok" | "warn" | "neutral";
 
 export type Dot = { state: DotState; label: string; text: string };
 
-/** The short name beside the light: "Mainnet" only for QIE mainnet with real funds. */
-export const dotLabel = (network: { chainId: number; realFunds: boolean }): string => (network.chainId === 1990 && network.realFunds ? "Mainnet" : network.chainId === 1983 ? "Testnet" : "Local");
+/** What the label is worked out from: the network the site is set to, and whether this is a production build. */
+export type DotNetwork = { chainId: number; realFunds: boolean; production: boolean };
 
-export function dotFor(network: { chainId: number; realFunds: boolean }, status: ServiceStatus | null): Dot {
+/**
+ * The short name beside the light. "Mainnet" only for QIE mainnet with real funds, which is what a deployed build shows. "Local" only in
+ * local development. A production build pointed at a local node is neither: it says "Test chain" rather than claim mainnet.
+ */
+export function dotLabel(network: DotNetwork): string {
+  if (network.realFunds && network.chainId === 1990) return "Mainnet";
+  if (network.chainId === 1983) return "Testnet";
+  return network.production ? "Test chain" : "Local";
+}
+
+export function dotFor(network: DotNetwork, status: ServiceStatus | null): Dot {
   const label = dotLabel(network);
   if (!status) return { state: "neutral", label, text: "no reading of the services" };
   const read = ` Read ${formatUtc(Math.floor(status.checkedAt / 1000))}.`;

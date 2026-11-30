@@ -189,7 +189,5 @@ export function loadConfigFromProcess(): AppConfig {
   return readConfig(env);
 }
 
-/** The server's own two settings for counting paid calls from the chain: the RPC to read through and the block to start at. Server code only. */
-export function summaryEnvFromProcess(): { rpcUrl: string | undefined; fromBlock: number | null } {
-  return { rpcUrl: process.env["SLUICE_RPC_URL"], fromBlock: Number(process.env["SLUICE_FROM_BLOCK"]) || null };
-}
+/** Whether this is a production build, as Next.js sets NODE_ENV. Server code only. */
+export const isProductionBuild = (): boolean => process.env["NODE_ENV"] === "production";

@@ -30,17 +30,18 @@ All are in `apps/web/src/design/tokens.css`, the one file that defines a colour.
 
 | Token | Value | Source |
 | --- | --- | --- |
-| `--c-ice`, `--bg` | `#E3EDF4` | sampled: gradient start. The page background. |
+| `--c-ice` | `#E3EDF4` | sampled: gradient start. A tint; it is no longer the page. |
+| `--c-white`, `--bg` | `#FFFFFF` | white. The page background. |
 | `--c-mid-1`, `--hero-mid-1` | `#D3E8F8` | sampled: gradient mid stop 1 |
 | `--c-mid-2`, `--hero-mid-2` | `#AEDCF9` | sampled: gradient mid stop 2 |
 | `--c-sky`, `--bg-sky` | `#92D5F8` | sampled: gradient end |
 | `--c-soft`, `--surface-soft` | `#EAEFF3` | sampled: lightest streak |
 | `--c-card`, `--surface` | `#F3F4F5` | sampled: the frame. `--surface-frost` is this colour at 72% opacity. |
-| `--c-ink`, `--fg`, `--footer-bg` | `#21201E` | sampled: headline ink |
+| `--c-ink`, `--fg` | `#21201E` | sampled: headline ink |
 | `--c-button`, `--action` | `#232323` | sampled: primary button |
 | `--c-pale`, `--soft-btn`, `--info-bg` | `#DBEBF7` | sampled: secondary button |
 | `--c-border`, `--border` | `#B7CDDA` | sampled: thin border |
-| `--c-border-strong`, `--border-strong`, `--footer-fg` | `#A7C3D6` | sampled: the gutter |
+| `--c-border-strong`, `--border-strong` | `#A7C3D6` | sampled: the gutter |
 | `--c-ink-2`, `--fg-secondary`, `--action-hover` | `#46535C` | sampled: navigation text |
 | `--c-muted`, `--fg-muted` | `#4C575E` | adjusted from the sub-headline sample (below) |
 | `--c-accent`, `--accent`, `--focus` | `#0B75AC` | adjusted from the strongest blue (below) |
@@ -48,13 +49,12 @@ All are in `apps/web/src/design/tokens.css`, the one file that defines a colour.
 | `--c-accent-deep`, `--info-fg` | `#063E5B` | the same blue, darkened to 7:1 on the page, for hover and the info tag's text |
 | `--field-border` | `#578AA8` | adjusted from the thin border (below) |
 | `--c-pale-hover` | `#CBE6F8` | derived: the pale blue, 35% of the way to gradient mid stop 2 |
-| `--footer-dim` | `#7A8B94` | adjusted from the sub-headline sample (below) |
 | `--neutral-bg` | `#DEE6EC` | derived: the thin border, 35%, with the card, 65% |
 | `--water-a`, `--water-b`, `--water-c` | `#70BEE6`, `#4FA7D5`, `#3492C3` | derived: the sampled sky mixed with the accent, 25%, 50% and 70%, for the drawing |
 
 The success, warning and error tints (green, amber, red) are meanings, not part of the image, and are unchanged.
 
-**Gradients.** The hero's background is the sampled start, two mid stops and end, then back to the page colour: `--hero-gradient` runs `--bg` 0%, `--hero-mid-1` 26%, `--hero-mid-2` 50%, `--bg-sky` 68%, `--bg` 100%. The page heads fade from `--bg` to `--hero-mid-1` (`--page-gradient`). Both are defined in the tokens file, so the dark theme gets its own stops. In the screenshots the largest step between neighbouring pixels in the hero's text area is one colour level, with no run of identical colour longer than 12 pixels, so there is no visible banding. The tinted sections use 30% of the sky over the page.
+**Tints.** The page is plain. The sampled mid stops, the sky and the water colours are used for decoration: the grain shapes, the blurred mark above the headline and the backdrop behind each product picture (`--tint-panel`). No text sits on a decoration.
 
 ## Adjusted for contrast
 
@@ -66,10 +66,9 @@ A sampled value that failed was changed in HSL (hue and saturation kept) one ste
 | Accent for focus rings and edges | `#92D5F8` | 1.00 | `#0B75AC` | 3.15 | 3 | The strongest blue is the sky itself, so it has no contrast against the sky. Darkened until a focus ring is visible on every stop. |
 | Accent for link text | `#92D5F8` | 1.00 | `#095B85` | 4.60 | 4.5 | The same blue, darkened further for small text. |
 | Input edge | `#B7CDDA` | 1.39 | `#578AA8` | 3.15 | 3 | The thin border is a decorative line. An input's edge has to be visible against the page, a card and a frosted card. |
-| Footer small print | `#6F808A` | 3.98 | `#7A8B94` | 4.61 | 4.5 | Lightened for the sampled ink footer. |
 | Dark input edge | `#365463` | 1.84 | `#4E7A8F` | 3.18 | 3 | Lightened for the dark surfaces. |
 
-Sampled values that already passed are used as they are: the ink (13.71 on the page, 10.15 on the sky), the navigation text as secondary text (4.94 on the sky), and the strong border as the footer's text (8.85 on the ink).
+Sampled values that already passed are used as they are: the ink (10.15 on the sky) and the navigation text as secondary text (4.94 on the sky).
 
 ## Dark theme
 
@@ -84,28 +83,29 @@ The same hue family, re-derived from the sampled blues: the sky's hue (201 degre
 | `--field-border` | `#4E7A8F` | adjusted (above) |
 | `--fg` | `#E3EDF4` | sampled: gradient start (8.97 on the darkest dark surface) |
 | `--fg-secondary` | `#D3E8F8` | sampled: gradient mid stop 1 (8.45) |
-| `--fg-muted`, `--footer-fg`, `--neutral-fg` | `#A7C3D6` | sampled: the gutter (5.79) |
+| `--fg-muted`, `--neutral-fg` | `#A7C3D6` | sampled: the gutter (5.79) |
 | `--accent`, `--accent-text`, `--focus`, `--info-fg` | `#92D5F8` | sampled: the strongest blue (6.64) |
-| `--action`, `--footer-heading` | `#F3F4F5`, `#E3EDF4` | sampled: the frame, and the gradient start |
+| `--action` | `#F3F4F5` | sampled: the frame |
 | `--action-fg`, `--on-accent` | `#21201E` | sampled: ink |
 | `--soft-btn`, `--soft-btn-hover` | `#1C3440`, `#234252` | lightness 18% and 23% |
-| `--footer-bg`, `--footer-dim` | `#050D12`, `#6F808A` | lightness 4.5%; the sub-headline sample (4.78 on it) |
 | `--water-a`, `--water-b`, `--water-c` | `#173C4F`, `#1E4E67`, `#276686` | the same hue, lightness 20%, 26% and 34% |
 | `--gate` | `#E3EDF4` | sampled |
 
 ## Contrast results
 
-`test/unit/web/design.test.ts` computes the WCAG contrast of the 57 pairs in `apps/web/src/design/pairs.ts` (45 for text, 12 for the edges of controls and focus rings) in the light theme, the dark theme and the dark block that applies when the system asks for it, and it holds the two copies of the dark theme identical. The minimums are 4.5:1 for text and 3:1 for large text and for the edges of controls, and the test also checks those constants. Pairs include the gradient's mid stops and a frosted card over each stop. All pass.
+`test/unit/web/design.test.ts` computes the WCAG contrast of the 53 pairs in `apps/web/src/design/pairs.ts` (41 for text, 12 for the edges of controls and focus rings) in the light theme, the dark theme and the dark block that applies when the system asks for it, and it holds the two copies of the dark theme identical. The minimums are 4.5:1 for text and 3:1 for large text and for the edges of controls, and the test also checks those constants. Pairs include the gradient's mid stops and a frosted card over each stop. All pass.
 
-The tightest results are, in the light theme, an input's edge on a frosted card (3.06, needs 3), the muted text on the sky end (4.62) and the link text on the sky end (4.60), and in the dark theme an input's edge on the soft surface (3.18) and the footer's small print (4.78).
+The tightest results are, in the light theme, an input's edge on a frosted card (3.06, needs 3), the muted text on the sky end (4.62) and the link text on the sky end (4.60), and in the dark theme an input's edge on the soft surface (3.18).
 
 ## What was not changed
 
-The fonts, the type scale, the spacing, the radii, the layout, the footer's structure and every word of copy are as they were. The CSS changed in three places, all colour: the hero and the page heads read `--hero-gradient` and `--page-gradient`, and the tinted sections use 30% of the sky.
+When the palette was first applied, the fonts, the type scale, the spacing, the radii, the layout, the footer's structure and every word of copy were left as they were. The CSS changed in three places, all colour: two gradients behind the headings, since removed, and a 30% sky tint on some sections.
 
 ## What was taken from the family
 
-The interface was redrawn on 2026-11-30 with the same colours. The fonts are now Outfit, Inter and IBM Plex Mono, and the scales are in `apps/web/src/design/tokens.css`, which also holds a few tints made from the colours above with `color-mix`, for decoration with no text on it. What follows describes the design before that.
+The interface was redrawn on 2026-11-30 with the same colours. Later that day the page became white, the dark footer and the gradients behind the headings were removed, and the fonts became Urbanist (headings), Jost (text) and IBM Plex Mono (numbers and addresses). No palette value was added or changed.
+
+The scales are in `apps/web/src/design/tokens.css`, which also holds a few tints made from the colours above with `color-mix`, for decoration with no text on it. What follows describes the design before that.
 
 The fonts (Inter Tight, IBM Plex Mono, Instrument Serif), the type scale, the 4px spacing scale, the radii (pill, 14, 20, 28, 36), the pill buttons, the floating pill navigation and the footer's structure were read from the founder's Veylo project (read-only) and written again here from scratch. No Veylo colour is used.
 

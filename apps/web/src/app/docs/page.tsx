@@ -1,7 +1,9 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { DiffersTable } from "../../components/doc-view";
 import { PageHead } from "../../components/page-head";
 import { Icon } from "../../components/ui/icons";
+import { content } from "../../lib/content";
 import { DOC_SOURCES } from "../../lib/content-types";
 import type { DocGroup } from "../../lib/content-types";
 
@@ -11,8 +13,9 @@ export const metadata: Metadata = {
 };
 
 const ABOUT: Record<string, string> = {
-  "connect-a-client": "The proxy configuration for Claude Code and Cursor. Documented, not yet tested with real clients.",
-  spec: "The Sluice payment scheme for MCP on QIE, written to be implemented by someone else, with test vectors.",
+  faq: "Short answers about payments, fees, risks and what has been used.",
+  "connect-a-client": "Claude Code and Cursor setup. Documented, not yet tested with real clients.",
+  spec: "The Sluice payment scheme for MCP on QIE, with test vectors.",
   risks: "What can go wrong, who can do it, and what a user can still do about it.",
   gas: "Measured gas and cost on a local copy of QIE mainnet.",
   decisions: "The choices made while building, each with its reason.",
@@ -32,7 +35,7 @@ export default function DocsIndex() {
     <>
       <PageHead eyebrow="Docs" title="Documents">
         <p>
-          Every page here is rendered from a file in the repository when the site is built, so it cannot drift from the source. The evidence file has its own page: <Link className="link" href="/evidence">Evidence</Link>.
+          Rendered from the repository&apos;s own files. The evidence file has its own page: <Link className="link" href="/evidence">Evidence</Link>.
         </p>
       </PageHead>
       <div className="wrap stack gap-xl page-body">
@@ -56,6 +59,11 @@ export default function DocsIndex() {
             </ul>
           </section>
         ))}
+        <section id="differs" className="stack gap-lg" aria-labelledby="differs-title">
+          <h2 id="differs-title" className="h-section">How this differs</h2>
+          <p className="banner banner-info">Sluice&apos;s scheme is an independent scheme. It is not an official x402 scheme, and nobody at x402 reviewed it.</p>
+          <DiffersTable intro={content.differs.intro} rows={content.differs.rows} />
+        </section>
       </div>
     </>
   );

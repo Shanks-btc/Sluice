@@ -1,4 +1,5 @@
 // The demo page's body, as a plain component so a test can render it: the real payment first and the sandbox second, then the read-only tools.
+import Link from "next/link";
 import { DemoTabs } from "./demo-tabs";
 import { FacilitatorPanel } from "./demo-facilitator";
 import { RefusalExamples, SimulationPlayer } from "./demo-simulation";
@@ -11,8 +12,9 @@ export function DemoBody() {
   return (
     <>
       <PageHead eyebrow="Demo" title="Pay for one real tool call">
+        <p>Pay one call. Every step shows what your wallet will be asked to sign before it opens.</p>
         <p>
-          Connect a wallet, put a small amount in the router, pay for a tool call with one signed message, and follow the payment to its settlement on chain. Every step shows what your wallet will be asked to sign before it opens. The sandbox tab runs a simulated call with no wallet and no funds.
+          <Link className="link" href="/wallet">Manage deposits and agent keys in Wallet</Link>
         </p>
       </PageHead>
       <div className="wrap stack gap-xl demo page-body">

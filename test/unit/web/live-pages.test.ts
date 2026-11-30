@@ -319,10 +319,12 @@ describe("Live pages: terms, privacy and the navigation", () => {
     expect(privacy).to.contain("It holds no key, no signature and no tool answer");
   });
 
-  it("puts Status in the navigation, and Security, Status, Terms and Privacy in the footer, and calls the demo the demo", () => {
-    expect(NAV_LINKS.map((l) => l.href)).to.include("/status");
-    const foot = html(h(Footer, { repoUrl: null, deployed: true }));
-    for (const href of ["/security", "/status", "/terms", "/privacy", "/demo"]) expect(foot, href).to.contain(`href="${href}"`);
-    expect(textOf(h(Footer, { repoUrl: null, deployed: true }))).to.not.contain("Simulated demo");
+  it("has five navigation links, keeps Wallet and Status reachable from the footer and the pages, and calls the demo the demo", () => {
+    expect(NAV_LINKS.map((l) => [l.label, l.href])).to.deep.equal([["Product", "/#product"], ["Demo", "/demo"], ["Builders", "/builder"], ["Docs", "/docs"], ["Evidence", "/evidence"]]);
+    const foot = html(h(Footer, { repoUrl: null }));
+    for (const href of ["/security", "/status", "/wallet", "/terms", "/privacy", "/demo"]) expect(foot, href).to.contain(`href="${href}"`);
+    expect(textOf(h(Footer, { repoUrl: null }))).to.not.contain("Simulated demo");
+    expect(read("apps/web/src/components/demo-body.tsx")).to.contain('href="/wallet"');
+    expect(read("apps/web/src/app/evidence/page.tsx")).to.contain('href="/status"');
   });
 });

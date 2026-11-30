@@ -44,7 +44,8 @@ export function BuilderTools({ reader, account, deps, viewing, settlements }: { 
         <h2 id="tools-title" className="h-section">Registered tools and prices</h2>
         {server === "unconfigured" ? (
           <EmptyState title="No tool server set" icon="server" testid="tools-none">
-            <p>This site has no tool server address (<code>NEXT_PUBLIC_TOOLS_URL</code>), so there are no registered tools to list. The prices are the builder&apos;s own, set where the tool server runs.</p>
+            <p>No tool server address (<code>NEXT_PUBLIC_TOOLS_URL</code>) is set.</p>
+            <p>Prices are the builder&apos;s own, set where the tool server runs.</p>
           </EmptyState>
         ) : server === "loading" ? (
           <Skeleton text="Reading the tool server…" />
@@ -68,7 +69,7 @@ export function BuilderTools({ reader, account, deps, viewing, settlements }: { 
         account={account}
         deps={deps}
         title="Test your tool"
-        intro="Makes one real paid call from your connected wallet, so you see what a customer sees: the price, the review, the answer and the settlement. It is paid from your prepaid balance, to the address the tool server declares."
+        intro="One real paid call from your wallet and prepaid balance, so you see what a customer sees."
       />
     </div>
   );

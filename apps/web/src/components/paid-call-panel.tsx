@@ -270,7 +270,7 @@ export function PaidCallPanel({
   return (
     <section className="card card-solid stack" aria-labelledby="paid-title" data-testid="paid-panel">
       <h2 id="paid-title" className="h-card">{title}</h2>
-      <p className="muted">{intro ?? "The tool server prices each call. You review the payment, your wallet signs one message, the tool runs, and the facilitator settles the payment on chain."}</p>
+      <p className="muted">{intro ?? "Review the payment, sign one message, and the tool runs. The facilitator settles it on chain."}</p>
       {limit}
       {server === "unconfigured" ? (
         <p className="banner banner-info" data-testid="tools-unconfigured">No tool server is set on this site (NEXT_PUBLIC_TOOLS_URL), so there is nothing to pay here yet.</p>
@@ -286,7 +286,7 @@ export function PaidCallPanel({
           {picker === "cards" ? (
             <>
               <ToolPicker tools={server.info.tools} payee={server.info.payee} selected={tool} onSelect={choose} settled={settledByTool} />
-              <p className="muted">Prices are the builder&apos;s. The price is read again, and checked, when you review.</p>
+              <p className="muted">Prices are the builder&apos;s, read and checked again at review.</p>
             </>
           ) : (
             <div className="field">
@@ -296,7 +296,7 @@ export function PaidCallPanel({
                   <option key={t.name} value={t.name}>{t.name}: {t.price} QUSDC</option>
                 ))}
               </select>
-              <span className="hint">Prices are the builder&apos;s. The price is read again, and checked, when you review.</span>
+              <span className="hint">Prices are the builder&apos;s, read and checked again at review.</span>
             </div>
           )}
           <div className="field">

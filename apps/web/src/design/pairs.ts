@@ -7,7 +7,7 @@ export type Pair = { fg: string; bg: string; kind: PairKind; where: string };
 const text = (fg: string, bg: string, where: string): Pair => ({ fg, bg, kind: "text", where });
 const ui = (fg: string, bg: string, where: string): Pair => ({ fg, bg, kind: "ui", where });
 
-// The page, the hero's gradient (its start, two mid stops and end), cards and the see-through card laid over each of them.
+// The page, the palette's blue tints (two mid stops and the sky), cards and the see-through card laid over each of them.
 const PAGE = ["bg", "hero-mid-1", "hero-mid-2", "bg-sky", "surface", "surface-soft", "surface-frost"] as const;
 
 export const PAIRS: readonly Pair[] = [
@@ -28,10 +28,6 @@ export const PAIRS: readonly Pair[] = [
   text("success-fg", "surface", "success text on a card"),
   text("warn-fg", "surface", "warning text on a card"),
   text("on-accent", "accent", "selected text"),
-  text("footer-fg", "footer-bg", "footer links and text"),
-  text("footer-heading", "footer-bg", "footer headings"),
-  text("footer-dim", "footer-bg", "footer small print"),
-  text("footer-bg", "footer-heading", "the button in the footer"),
   // The edges of controls and focus rings, which must stand out from what is behind them.
   ui("field-border", "bg", "input edge on the page"),
   ui("field-border", "surface", "input edge on a card"),

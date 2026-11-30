@@ -11,13 +11,13 @@ import { Wordmark } from "./brand";
 import { ButtonLink } from "./ui/button";
 import { Icon } from "./ui/icons";
 
+/** Five links. The wallet page is reached from the demo and the status page from the evidence page, and both from the footer. */
 export const NAV_LINKS = [
+  { href: "/#product", label: "Product" },
   { href: "/demo", label: "Demo" },
   { href: "/builder", label: "Builders" },
-  { href: "/wallet", label: "Wallet" },
   { href: "/docs", label: "Docs" },
   { href: "/evidence", label: "Evidence" },
-  { href: "/status", label: "Status" },
 ] as const;
 
 export function ThemeToggle() {
@@ -104,7 +104,7 @@ export function Nav({ status }: { status?: ReactNode }) {
                   </li>
                 ))}
               </ul>
-              <ButtonLink href="/demo" variant="dark" className="btn-block">
+              <ButtonLink href="/demo" className="sheet-launch">
                 Launch app
               </ButtonLink>
             </div>

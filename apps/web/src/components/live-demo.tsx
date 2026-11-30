@@ -104,13 +104,19 @@ export function LiveDemo() {
       <div className="banner banner-info" data-testid="live-banner">
         <strong>{config.network.label}, chain {config.chainId}.</strong>{" "}
         {config.network.realFunds
-          ? "This page uses your own wallet and real QUSDC. Start small: the page will not let one session put in more than its cap."
+          ? "You pay real QUSDC, and the page will not let one session put in more than its cap."
           : "The funds on this network have no value. Use it to see how the flow works before anything real."}
       </div>
 
       {missing.length > 0 ? (
         <EmptyState title="This site is not set up for real payments yet" icon="plug" testid="live-unconfigured" level={2}>
-          <p>It still needs: {missing.join("; ")}. Nothing on this page is simulated, so without them there is nothing to run. The Sandbox tab shows the flow with no funds.</p>
+          <p>It still needs:</p>
+          <ul className="needs">
+            {missing.map((m) => (
+              <li key={m}>{m}</li>
+            ))}
+          </ul>
+          <p>Nothing on this page is simulated. The Sandbox tab shows the flow with no funds.</p>
         </EmptyState>
       ) : (
         <>
@@ -151,12 +157,10 @@ export function LiveDemo() {
 
               <section className="card card-solid stack" aria-labelledby="live-deposit">
                 <h2 id="live-deposit" className="h-card">3. Put a small amount in the router</h2>
-                <p className="muted">
-                  A call is paid from your prepaid balance in the router. A deposit is two steps, an approval for exactly the amount and then the deposit. This page will not let one session put in more than {formatUsdc(cap)} QUSDC. You can take the unspent part back at any time.
-                </p>
+                <p className="muted">Calls are paid from your prepaid balance. This page will not let one session put in more than {formatUsdc(cap)} QUSDC.</p>
                 {balances && balances.qie === 0n && config.facilitatorUrl ? (
                   <p className="banner banner-info" data-testid="zero-qie-note">
-                    Your wallet holds no QIE. Your wallet will sign the approval and the deposit without sending them, and the facilitator will send you exactly the QIE they need, then broadcast both. The review shows each transaction, the gas limit of each and the QIE amount the facilitator sends, before your wallet opens.
+                    Your wallet holds no QIE, so the facilitator will send you exactly the QIE needed. You review every transaction first.
                   </p>
                 ) : null}
                 <form className="stack" onSubmit={onSubmit} noValidate>
@@ -180,7 +184,7 @@ export function LiveDemo() {
               <h2 id="result-title" className="h-card">Result and receipt</h2>
               {calls.sent === 0 ? (
                 <EmptyState title="No call yet" icon="document" testid="live-no-result">
-                  <p>What the tool returns, what you signed and the settlement on chain are shown here after you pay for a call.</p>
+                  <p>The tool&apos;s answer, what you signed and the settlement appear here.</p>
                 </EmptyState>
               ) : null}
               <div ref={setResultPlace} />

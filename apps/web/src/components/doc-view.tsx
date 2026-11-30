@@ -3,7 +3,8 @@
 // src/lib/markdown.ts, which escapes everything, so the HTML below is the renderer's own output.
 import Link from "next/link";
 import { DOC_SOURCES } from "../lib/content-types";
-import type { DocGroup } from "../lib/content-types";
+import type { DiffersRow, DocGroup } from "../lib/content-types";
+import { renderInline } from "../lib/markdown";
 import type { Heading } from "../lib/markdown";
 import { Icon } from "./ui/icons";
 
@@ -108,6 +109,42 @@ export function DocsPager({ current }: { current: string }) {
         </Link>
       ) : null}
     </nav>
+  );
+}
+
+/** The README's comparison with other work, as the README has it. */
+export function DiffersTable({ intro, rows }: { intro: string; rows: readonly DiffersRow[] }) {
+  const options = { source: "README.md" } as const;
+  return (
+    <>
+      <p className="muted" data-testid="differs-intro">
+        {intro.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/`/g, "")}
+      </p>
+      {/* The table scrolls inside its own box on a mid-sized screen, so it can be reached from the keyboard. */}
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
+      <div className="table-wrap" role="region" aria-label="How this differs from other work" tabIndex={0}>
+        <table className="table differs-table" data-testid="differs-table">
+          <thead>
+            <tr>
+              <th>Other work</th>
+              <th>What the pre-build check shows</th>
+              <th>How Sluice differs</th>
+              <th>Unknown</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.other}>
+                <td data-label="Other work" dangerouslySetInnerHTML={{ __html: renderInline(r.other, options) }} />
+                <td data-label="What the check shows" dangerouslySetInnerHTML={{ __html: renderInline(r.shows, options) }} />
+                <td data-label="How Sluice differs" dangerouslySetInnerHTML={{ __html: renderInline(r.differs, options) }} />
+                <td data-label="Unknown" dangerouslySetInnerHTML={{ __html: renderInline(r.unknown, options) }} />
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }
 

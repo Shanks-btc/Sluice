@@ -50,9 +50,14 @@ export function ProofStrip({ rows, sample, limit = 6, own }: { rows: readonly Ev
         </p>
       )}
       {mainnet.length > 0 ? (
-        <p className="muted proof-note" data-testid="proof-own">
-          {ownRowsSentence("mainnet", mainnet.length, countOwn(mainnet, own))}
-        </p>
+        <div className="muted proof-note" data-testid="proof-own">
+          {/* One sentence to a line. */}
+          {ownRowsSentence("mainnet", mainnet.length, countOwn(mainnet, own))
+            .split(/(?<=\.) /)
+            .map((sentence) => (
+              <p key={sentence}>{sentence}</p>
+            ))}
+        </div>
       ) : null}
       {testnet.length > 0 ? (
         <p className="muted proof-note">

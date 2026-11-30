@@ -21,7 +21,7 @@ export default function BuilderPage() {
   return (
     <>
       <PageHead eyebrow="For MCP builders" title="Builder dashboard">
-        <p>Read what the router holds for a builder, withdraw it, and see how to put a price on a tool. Reading needs no wallet.</p>
+        <p>See your earnings, withdraw them, and price a tool. Reading needs no wallet.</p>
       </PageHead>
       <div className="wrap stack gap-xl page-body">
         <WalletProvider>
@@ -29,9 +29,7 @@ export default function BuilderPage() {
         </WalletProvider>
         <section className="stack gap-lg" id="wrap" aria-labelledby="wrap-title" data-testid="wrap-guide">
           <h2 id="wrap-title" className="h-section">Wrap your tool</h2>
-          <p className="muted">
-            Add the SDK to an MCP server and register each paid tool through the paywall. A call without payment gets the price back. A call with a valid payment runs the tool and queues the payment. This is the SDK&apos;s own call, written the way the example paid tools use it, and a test type-checks it against the SDK.
-          </p>
+          <p className="muted">Register each paid tool through the SDK&apos;s paywall. This snippet is type-checked against the SDK.</p>
           <div className="wrap-columns">
             <div className="card card-solid">
               <ol className="steps steps-lined" aria-label="Setting up a paid tool">
@@ -58,7 +56,7 @@ export default function BuilderPage() {
               <span className="topic">Payee</span>
               <h3 className="mono-title">payee: &quot;0x…&quot;</h3>
               <p className="muted">
-                An address. A <code>.qie</code> name needs a resolver you supply, because no documented on-chain read for QIE ID names was found.
+                An address. A <code>.qie</code> name needs a resolver you supply.
               </p>
             </div>
             <div className="card card-solid topic-card">

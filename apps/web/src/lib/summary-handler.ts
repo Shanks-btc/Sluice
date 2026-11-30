@@ -92,33 +92,4 @@ export function cached<T>(ttlMs: number, now: () => number = Date.now): (load: (
   };
 }
 
-/** What a page that only glances at the count says while the count is still running. */
-export const STILL_COUNTING: SummaryAnswer = { state: "unavailable", reason: "The count was still running when this page stopped waiting. The evidence page shows it in full." };
-
-/**
- * For a page that only glances at the count: the last complete answer while it is under `ttlMs` old; otherwise a new read, waited for
- * `waitMs` at most, because a long history takes many requests to read. A read still running then goes on, and the page shows the last
- * complete answer, which says the block it runs to, or says that the count was not ready. It never shows a part of a count.
- */
-export function glanced(read: () => Promise<SummaryAnswer>, { ttlMs, waitMs, now = Date.now }: { ttlMs: number; waitMs: number; now?: () => number }): () => Promise<SummaryAnswer> {
-  let last: { at: number; answer: SummaryAnswer } | undefined;
-  return async () => {
-    if (last && now() - last.at < ttlMs) return last.answer;
-    const done = read().then((answer) => {
-      if (answer.state === "ok") last = { at: now(), answer };
-      return answer;
-    });
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const waited = new Promise<SummaryAnswer>((resolve) => {
-      timer = setTimeout(() => resolve(last?.answer ?? STILL_COUNTING), waitMs);
-    });
-    try {
-      return await Promise.race([done, waited]);
-    } finally {
-      clearTimeout(timer);
-      done.catch(() => undefined); // a read that fails after the page stopped waiting is the next reader's to report
-    }
-  };
-}
-
 export const safeRpcUrl = (text: string | undefined): string | undefined => parseWebUrl(text)?.toString();

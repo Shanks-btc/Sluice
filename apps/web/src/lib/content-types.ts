@@ -8,6 +8,7 @@ export type DocSource = { slug: string; title: string; group: DocGroup; source: 
 
 /** Every document the site renders, in the order the sidebar lists them. */
 export const DOC_SOURCES: readonly DocSource[] = [
+  { slug: "faq", title: "Questions and answers", group: "Start", source: "docs/FAQ.md" },
   { slug: "connect-a-client", title: "Connect a real MCP client", group: "Start", source: "packages/proxy/README.md" },
   { slug: "spec", title: "The payment scheme (spec)", group: "Reference", source: "docs/SPEC.md" },
   { slug: "risks", title: "Risks", group: "Reference", source: "docs/RISKS.md" },

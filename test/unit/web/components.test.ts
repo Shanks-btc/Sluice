@@ -12,11 +12,12 @@ import { content } from "../../../apps/web/src/lib/content";
 import { explorerShowsVault } from "../../../src/vault-record";
 import { parseFounderList } from "../../../src/summary";
 import { countOwn, ownRowsPhrase, ownRowsSentence } from "../../../apps/web/src/lib/own-rows";
-import { Footer } from "../../../apps/web/src/components/footer";
+import { FOOTER_COLUMNS, Footer } from "../../../apps/web/src/components/footer";
 import { PayerDashboard } from "../../../apps/web/src/components/payer-dashboard";
 import { EMPTY_MAINNET, FORK_LABEL, ProofStrip } from "../../../apps/web/src/components/proof-strip";
 import type { ForkSample } from "../../../apps/web/src/components/proof-strip";
 import { RiskResult } from "../../../apps/web/src/components/risk-panel";
+import { SecurityView } from "../../../apps/web/src/components/security-view";
 import { StatusBadge, StatusGrid } from "../../../apps/web/src/components/status-badge";
 import { SimulationBanner } from "../../../apps/web/src/components/demo-simulation";
 import { WalletBar } from "../../../apps/web/src/components/wallet-bar";
@@ -144,7 +145,8 @@ describe("Web components: whose rows they are", () => {
       // A count of rows written into a page is always followed by the phrase that says how many are the project's own.
       for (const m of text.matchAll(/\{(?:content\.evidence\.)?(mainnet|testnet)\}(.{0,40})/g)) expect(m[2], `${page}: the ${m[1]} count`).to.match(/^\{ownRowsPhrase\(/);
     }
-    expect([...source("app/page.tsx").matchAll(/\{(mainnet|testnet)\}/g)].length).to.equal(4);
+    // The landing page writes no count of rows of its own: the list of rows on it says underneath how many are the project's own.
+    expect([...source("app/page.tsx").matchAll(/\{(?:content\.evidence\.)?(mainnet|testnet)\}/g)].length).to.equal(0);
     expect([...source("app/evidence/page.tsx").matchAll(/\{content\.evidence\.(mainnet|testnet)\}/g)].length).to.equal(2);
   });
 });
@@ -351,28 +353,49 @@ describe("Web components: the risk result", () => {
 });
 
 describe("Web components: the footer", () => {
-  it("has Sluice's own links, and no GitHub link unless the repository address is set", () => {
-    const without = html(h(Footer, { repoUrl: null, deployed: true }));
+  const contracts = { router: `0x${"11".repeat(20)}`, vault: `0x${"22".repeat(20)}`, network: { ...MAINNET, label: "QIE mainnet" } };
+
+  it("has three short columns and a row of legal links, and no GitHub link unless the repository address is set", () => {
+    const without = html(h(Footer, { repoUrl: null }));
     expect(without).to.not.contain("github.com");
-    for (const href of ["/docs/spec", "/docs/risks", "/evidence", "/docs", "/demo", "/builder", "/wallet"]) expect(without, href).to.contain(`href="${href}"`);
-    const withRepo = html(h(Footer, { repoUrl: "https://github.com/x/y", deployed: true }));
+    expect(FOOTER_COLUMNS.map((c) => [c.heading, c.links.map(([, label]) => label)])).to.deep.equal([
+      ["Product", ["Demo", "Builders", "Evidence"]],
+      ["Learn", ["How it works", "Docs", "FAQ"]],
+      ["Get started", ["Try a paid call", "Wallet", "Status"]],
+    ]);
+    for (const href of ["/demo", "/builder", "/evidence", "/#how", "/docs", "/docs/faq", "/wallet", "/status", "/privacy", "/terms", "/security"]) {
+      expect(without, href).to.contain(`href="${href}"`);
+    }
+    const withRepo = html(h(Footer, { repoUrl: "https://github.com/x/y" }));
     expect(withRepo).to.contain('href="https://github.com/x/y"').and.to.contain('rel="noopener noreferrer"');
   });
 
-  it("says the contracts are on mainnet only when told the evidence file has the deployment, and says the opposite otherwise", () => {
-    const yes = textOf(h(Footer, { repoUrl: null, deployed: true }));
-    expect(yes).to.contain("The contracts are on QIE mainnet").and.to.not.contain("Not deployed");
-    const no = textOf(h(Footer, { repoUrl: null, deployed: false }));
-    expect(no).to.contain("Not deployed to a QIE network yet.").and.to.not.contain("on QIE mainnet");
-    // The layout takes that from the evidence file's rows, not from a constant.
-    expect(readFileSync(join(root, "apps", "web", "src", "app", "layout.tsx"), "utf8")).to.contain('content.evidence.rows.some((r) => r.network === "mainnet" && r.event === "Deployed")');
+  it("asks for one paid call above the card, with one button", () => {
+    const out = html(h(Footer, { repoUrl: null }));
+    const cta = out.slice(out.indexOf('class="cta"'), out.indexOf('class="footer-card"'));
+    expect(textOf(h(Footer, { repoUrl: null }))).to.contain("Let agents pay for your tools.").and.to.contain("Try one real paid call with your own wallet.");
+    expect(cta.match(/<a /g) ?? []).to.have.length(1);
+    expect(cta).to.contain('href="/demo"').and.to.contain("btn-arrow");
   });
 
-  it("says nothing about NEAR or Veylo, and discloses who wrote the code", () => {
-    const out = textOf(h(Footer, { repoUrl: null, deployed: true }));
-    expect(out).to.not.match(/\bNEAR\b|Veylo/i);
-    expect(out).to.contain("Claude Code");
-    expect(out).to.contain("not an official x402 one");
+  it("names the network the two contract addresses belong to, as the site is set, and shows nothing without them", () => {
+    const set = textOf(h(Footer, { repoUrl: null, contracts }));
+    expect(set).to.contain("QIE mainnet · chain 1990").and.to.contain("Router").and.to.contain("Vault");
+    const local = textOf(h(Footer, { repoUrl: null, contracts: { ...contracts, network: { ...MAINNET, chainId: 31337, label: "a local test chain" } } }));
+    expect(local).to.contain("a local test chain · chain 31337").and.to.not.contain("chain 1990");
+    expect(html(h(Footer, { repoUrl: null, contracts: { ...contracts, router: null, vault: null } }))).to.not.contain("footer-contracts");
+    // The layout takes the network from the site's configuration, not from a constant.
+    expect(readFileSync(join(root, "apps", "web", "src", "app", "layout.tsx"), "utf8")).to.contain("network: config.network");
+  });
+
+  it("has no line under the card about the year, the licence, the event or who wrote the code, and nothing about NEAR or Veylo", () => {
+    const out = textOf(h(Footer, { repoUrl: null, contracts }));
+    expect(out).to.not.match(/©|MIT|Hackathon|Claude|x402|\bNEAR\b|Veylo/i);
+  });
+
+  it("keeps the note that the scheme is not an official x402 one in the spec and on the security page", () => {
+    expect(readFileSync(join(root, "docs", "SPEC.md"), "utf8")).to.contain("It is not an official x402 scheme.");
+    expect(textOf(h(SecurityView, { sessionCapUnits: 1_000_000, networkLabel: "QIE mainnet", depth: undefined }))).to.contain("It is not an official x402 scheme.");
   });
 });
 

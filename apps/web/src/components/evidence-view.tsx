@@ -31,6 +31,9 @@ export function ContractsNote({ rows, router, vault, network, shown }: { rows: r
   return (
     <section className="stack" aria-labelledby="contracts-title" data-testid="evidence-contracts">
       <h2 id="contracts-title" className="h-section">The router and the vault</h2>
+      <details className="disclosure check-contracts">
+        <summary>How to check the contracts</summary>
+        <div className="stack">
       <p data-testid="router-source">
         {routerVerified
           ? "The explorer shows verified source for the router: the SourceVerified row above links to its page. Compare that source with this repository's yourself."
@@ -47,6 +50,8 @@ export function ContractsNote({ rows, router, vault, network, shown }: { rows: r
         )}{" "}
         What anyone can check without the explorer is its code: <code>{VAULT_COMMAND}</code> reads the vault&apos;s address from the router, reads the code at that address, and compares its hash with the compiled AgentVault of this repository (solc 0.8.24, the optimizer on at 200 runs, the Shanghai EVM), and prints those settings so the build can be repeated. It is a command to run, not a recorded row.
       </p>
+        </div>
+      </details>
       {router || vault ? (
         <dl className="facts" data-testid="contract-addresses">
           {router ? <div><dt>Router</dt><dd className="mono">{link(router, routerUrl)}</dd></div> : null}
@@ -78,14 +83,22 @@ export function EvidenceTable({ network, rows, own }: { network: "mainnet" | "te
       <h2 id={`ev-${network}`} className="h-section">{title}</h2>
       {mine.length === 0 ? (
         <EmptyState title="No verified rows" icon="document" testid={`evidence-${network}-empty`}>
-          <p>No transaction on {network === "mainnet" ? "QIE mainnet" : "QIE testnet"} is recorded, so this table is empty. A row is added after a real transaction, and is then checked against the chain.</p>
+          <p>No transaction on {network === "mainnet" ? "QIE mainnet" : "QIE testnet"} is recorded yet.</p>
         </EmptyState>
       ) : (
         <EvidenceRows network={network} rows={mine} />
       )}
-      {mine.length > 0 ? <p data-testid={`evidence-${network}-own`}>{ownRowsSentence(network, mine.length, countOwn(mine, own))}</p> : null}
+      {mine.length > 0 ? (
+        <div className="own-note" data-testid={`evidence-${network}-own`}>
+          {ownRowsSentence(network, mine.length, countOwn(mine, own))
+            .split(/(?<=\.) /)
+            .map((sentence) => (
+              <p key={sentence}>{sentence}</p>
+            ))}
+        </div>
+      ) : null}
       <p className="muted">
-        Check these rows against the chain with <code>{RECHECK_COMMAND}</code>. It reads each transaction back from QIE&apos;s public RPC with read-only calls and fails if anything differs.
+        Recheck with <code>{RECHECK_COMMAND}</code>: read-only calls that fail if anything differs.
       </p>
     </section>
   );
@@ -96,7 +109,10 @@ export function SummaryView({ answer, founder }: { answer: SummaryAnswer; founde
     <section className="stack" aria-labelledby="summary-title" data-testid="evidence-summary">
       <h2 id="summary-title" className="h-section">Paid calls the chain shows</h2>
       <p className="muted">
-        Counted from the router&apos;s <code>Settled</code> events, leaving out any payment where a wallet on the published founder list (version {founder.version}, {founder.wallets} wallet{founder.wallets === 1 ? "" : "s"}) is the payer, the payee or the signer. The same count is printed by <code>{SUMMARY_COMMAND}</code>.
+        Settled payments, leaving out any with a wallet on the founder list (version {founder.version}, {founder.wallets} wallet{founder.wallets === 1 ? "" : "s"}).
+      </p>
+      <p className="muted">
+        <code>{SUMMARY_COMMAND}</code> prints the same count.
       </p>
       {answer.state === "ok" ? (
         <>

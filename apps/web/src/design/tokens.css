@@ -40,13 +40,13 @@
   --font-sans: var(--nf-body, "Segoe UI"), system-ui, -apple-system, sans-serif;
   --font-mono: var(--nf-mono, ui-monospace), Menlo, Consolas, monospace;
 
-  /* Type scale: display, section and card headings, lead, body, small and monospace */
-  /* 9.1vw keeps each sentence of the headline on one line from 360 pixels wide; 72px from about 800. */
-  --fs-display: clamp(32px, 9.1vw, 72px);
-  --fs-h1: clamp(34px, 4.6vw, 56px);
-  --fs-h2: clamp(28px, 3.4vw, 40px);
+  /* Type scale: page, section and card headings, lead, body, small and monospace. Headings are 64px and 54px on a wide screen; the
+     headline 8.4vw keeps each of its sentences on one line from 360 pixels wide. */
+  --fs-display: clamp(30px, 8.4vw, 64px);
+  --fs-h1: clamp(36px, 6vw, 64px);
+  --fs-h2: clamp(30px, 5vw, 54px);
   --fs-h3: 24px;
-  --fs-lead: clamp(17px, 1.5vw, 18px);
+  --fs-lead: clamp(18px, 2vw, 21px);
   --fs-body: 16px;
   --fs-small: 14px;
   --fs-mono: 13px;
@@ -69,15 +69,17 @@
   --wrap: 1200px;
   /* A line of about 70 characters. In rem, not ch: ch changes when the web font replaces the fallback, which moves the text. */
   --measure: 44rem;
-  --header-h: 72px;
+  --header-h: 80px;
+  /* Space above and below a section of the landing page */
+  --section-space: clamp(72px, 11vw, 144px);
 
   /* Motion: switched off for people who ask for reduced motion (src/styles/base.css) */
   --motion-fast: 200ms;
   --motion-base: 400ms;
   --motion-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 
-  /* Semantic roles, light */
-  --bg: var(--c-ice);
+  /* Semantic roles, light. The page is the palette's white and cards are its light card grey; ice and sky are left to tints. */
+  --bg: var(--c-white);
   --bg-sky: var(--c-sky);
   --hero-mid-1: var(--c-mid-1);
   --hero-mid-2: var(--c-mid-2);
@@ -101,10 +103,6 @@
   --soft-btn-fg: var(--c-ink);
   --on-accent: var(--c-white);
 
-  /* The hero's and the page heads' gradients: the sampled start, two mid stops and end. The names inside resolve per theme. */
-  --hero-gradient: linear-gradient(180deg, var(--bg) 0%, var(--hero-mid-1) 26%, var(--hero-mid-2) 50%, var(--bg-sky) 68%, var(--bg) 100%);
-  --page-gradient: linear-gradient(180deg, var(--bg) 0%, var(--hero-mid-1) 100%);
-
   --info-bg: var(--c-pale);
   --info-fg: var(--c-accent-deep);
   --success-bg: #d9f2e4;
@@ -116,27 +114,26 @@
   --neutral-bg: #dee6ec;
   --neutral-fg: var(--c-ink-2);
 
-  --footer-bg: var(--c-ink);
-  --footer-fg: var(--c-border-strong);
-  --footer-heading: var(--c-card);
-  --footer-dim: #7a8b94;
-  --footer-line: rgba(255, 255, 255, 0.1);
-
   --shadow-low: 0 1px 2px rgba(9, 91, 133, 0.06), 0 4px 16px rgba(9, 91, 133, 0.09);
   --shadow-high: 0 24px 50px rgba(9, 91, 133, 0.16);
   --water-a: #70bee6;
   --water-b: #4fa7d5;
   --water-c: #3492c3;
+  /* The decorative shapes' two stops, each a palette value */
+  --grain-sky-from: var(--c-sky);
+  --grain-sky-to: var(--water-b);
+  --grain-accent-from: var(--water-a);
+  --grain-accent-to: var(--water-c);
+  --grain-ice-from: var(--c-mid-1);
+  --grain-ice-to: var(--water-a);
   --gate: var(--c-ink);
   --scrim: rgba(33, 32, 30, 0.55);
   --shadow-soft: 0 1px 2px rgba(9, 91, 133, 0.04), 0 18px 48px -18px rgba(9, 91, 133, 0.18);
 
   /* Tints derived from the colours above, each resolving per theme. They are decoration: no text sits on them. */
-  --tint-sky: color-mix(in srgb, var(--bg-sky) 70%, transparent);
-  --tint-accent: color-mix(in srgb, var(--accent) 26%, transparent);
-  --tint-mist: color-mix(in srgb, var(--hero-mid-2) 75%, transparent);
+  --tint-glow: color-mix(in srgb, var(--water-b) 48%, transparent);
   --tint-panel: linear-gradient(150deg, var(--hero-mid-1) 0%, var(--hero-mid-2) 52%, var(--bg-sky) 100%);
-  --header-bg: color-mix(in srgb, var(--bg) 78%, transparent);
+  --header-bg: color-mix(in srgb, var(--bg) 72%, transparent);
   color-scheme: light;
 }
 
@@ -176,17 +173,17 @@
   --neutral-bg: #1a2f3a;
   --neutral-fg: #a7c3d6;
 
-  --footer-bg: #050d12;
-  --footer-fg: #a7c3d6;
-  --footer-heading: #e3edf4;
-  --footer-dim: #6f808a;
-  --footer-line: rgba(255, 255, 255, 0.09);
-
   --shadow-low: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(0, 0, 0, 0.3);
   --shadow-high: 0 24px 50px rgba(0, 0, 0, 0.45);
   --water-a: #173c4f;
   --water-b: #1e4e67;
   --water-c: #276686;
+  --grain-sky-from: var(--water-c);
+  --grain-sky-to: var(--water-a);
+  --grain-accent-from: var(--accent);
+  --grain-accent-to: var(--water-b);
+  --grain-ice-from: var(--water-c);
+  --grain-ice-to: var(--water-b);
   --gate: #e3edf4;
   --scrim: rgba(3, 8, 14, 0.7);
   --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.3), 0 18px 48px -18px rgba(0, 0, 0, 0.55);
@@ -230,17 +227,17 @@
     --neutral-bg: #1a2f3a;
     --neutral-fg: #a7c3d6;
 
-    --footer-bg: #050d12;
-    --footer-fg: #a7c3d6;
-    --footer-heading: #e3edf4;
-    --footer-dim: #6f808a;
-    --footer-line: rgba(255, 255, 255, 0.09);
-
     --shadow-low: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(0, 0, 0, 0.3);
     --shadow-high: 0 24px 50px rgba(0, 0, 0, 0.45);
     --water-a: #173c4f;
     --water-b: #1e4e67;
     --water-c: #276686;
+    --grain-sky-from: var(--water-c);
+    --grain-sky-to: var(--water-a);
+    --grain-accent-from: var(--accent);
+    --grain-accent-to: var(--water-b);
+    --grain-ice-from: var(--water-c);
+    --grain-ice-to: var(--water-b);
     --gate: #e3edf4;
     --scrim: rgba(3, 8, 14, 0.7);
     --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.3), 0 18px 48px -18px rgba(0, 0, 0, 0.55);

@@ -21,7 +21,7 @@ const token = (name) => {
   if (!m) throw new Error(`token --${name} not found`);
   return m[1];
 };
-const c = { ice: token("c-ice"), card: token("c-card"), ink: token("c-ink"), ink2: token("c-ink-2"), accent: token("c-accent"), waterA: token("water-a"), waterB: token("water-b"), waterC: token("water-c") };
+const c = { white: token("c-white"), card: token("c-card"), ink: token("c-ink"), ink2: token("c-ink-2"), accent: token("c-accent"), waterA: token("water-a"), waterB: token("water-b"), waterC: token("water-c") };
 
 // The headline of the landing page, and the first sentence of the idea, word for word.
 const page = readFileSync(join(web, "src", "app", "page.tsx"), "utf8");
@@ -35,15 +35,15 @@ const font = (pkg, file) => pathToFileURL(join(dirname(require.resolve(`${pkg}/p
 const mark = pathToFileURL(join(web, "public/brand/mark.svg")).href;
 
 const html = `<!doctype html><html><head><meta charset="utf-8"><style>
-@font-face{font-family:"Outfit";font-weight:100 900;src:url("${font("@fontsource-variable/outfit", "outfit-latin-wght-normal.woff2")}") format("woff2")}
-@font-face{font-family:"Inter";font-weight:100 900;src:url("${font("@fontsource-variable/inter", "inter-latin-wght-normal.woff2")}") format("woff2")}
+@font-face{font-family:"Urbanist";font-weight:100 900;src:url("${font("@fontsource-variable/urbanist", "urbanist-latin-wght-normal.woff2")}") format("woff2")}
+@font-face{font-family:"Jost";font-weight:100 900;src:url("${font("@fontsource-variable/jost", "jost-latin-wght-normal.woff2")}") format("woff2")}
 *{box-sizing:border-box;margin:0}
-body{width:1200px;height:630px;position:relative;overflow:hidden;font-family:"Inter",sans-serif;color:${c.ink};background:linear-gradient(180deg,${c.card} 0%,${c.ice} 100%)}
-.brand{position:absolute;left:80px;top:64px;display:flex;align-items:center;gap:16px;font-family:"Outfit";font-size:44px;font-weight:500;letter-spacing:-0.02em}
+body{width:1200px;height:630px;position:relative;overflow:hidden;font-family:"Jost",sans-serif;color:${c.ink};background:linear-gradient(180deg,${c.white} 0%,${c.card} 100%)}
+.brand{position:absolute;left:80px;top:64px;display:flex;align-items:center;gap:16px;font-family:"Urbanist";font-size:44px;font-weight:500;letter-spacing:-0.02em}
 .brand img{width:56px;height:56px}
 .pill{position:absolute;right:80px;top:70px;display:flex;align-items:center;gap:10px;padding:10px 22px;border-radius:999px;background:${c.card};border:1px solid ${c.waterA};font-size:20px;font-weight:500;color:${c.ink2}}
 .pill i{width:12px;height:12px;border-radius:4px;background:${c.waterA}}.pill i+i{background:${c.accent}}.pill i+i+i{background:${c.waterC}}
-h1{position:absolute;left:80px;top:196px;font-family:"Outfit";font-size:80px;line-height:1.08;font-weight:300;letter-spacing:-0.03em}
+h1{position:absolute;left:80px;top:196px;font-family:"Urbanist";font-size:78px;line-height:1.15;font-weight:500;letter-spacing:-0.01em}
 h1 span{display:block}
 p{position:absolute;left:80px;top:410px;width:760px;font-size:27px;line-height:1.45;color:${c.ink2}}
 .shape{position:absolute}

@@ -116,7 +116,7 @@ describe("Web design: the stylesheets use only the tokens", () => {
       const css = read(file).replace(/\/\*[\s\S]*?\*\//g, "");
       for (const m of css.matchAll(/(?<![-\w])color:\s*var\(--([a-z0-9-]+)\)/g)) {
         const name = m[1] as string;
-        const ok = FOREGROUND_TOKENS.includes(name) || ["fg-secondary", "fg-muted"].includes(name) || name === "footer-fg";
+        const ok = FOREGROUND_TOKENS.includes(name) || ["fg-secondary", "fg-muted"].includes(name);
         expect(ok, `color: var(--${name}) in ${file} is not a checked foreground`).to.equal(true);
       }
     });

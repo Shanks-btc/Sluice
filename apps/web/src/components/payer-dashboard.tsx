@@ -149,7 +149,7 @@ export function PayerDashboard() {
             <section className="card card-solid stack" aria-labelledby="deposit-title">
               <h2 id="deposit-title" className="h-card">Deposit</h2>
               <p className="muted">
-                QUSDC has no permit function, so a deposit is two steps: approve exactly the amount, then deposit it. If your wallet holds QUSDC and no QIE, a facilitator can send both and top up exactly the gas they need (the review shows how).
+                Two steps: approve exactly the amount, then deposit. With no QIE, a facilitator can send both for you.
               </p>
               <form className="stack" onSubmit={(e) => void onDeposit(e)} noValidate>
                 <div className={errors.deposit ? "field field-error" : "field"}>
@@ -189,7 +189,7 @@ export function PayerDashboard() {
           <section className="card card-solid stack" aria-labelledby="facilitator-title">
             <h2 id="facilitator-title" className="h-card">Facilitator</h2>
             <p className="muted">
-              A wallet with no QIE cannot send a transaction. A facilitator can send it for you, and pays the gas. Set the address of one you trust; it is used only when your wallet has no QIE.
+              With no QIE, a facilitator you trust can send transactions for you and pay the gas.
             </p>
             <div className={facilitatorCheck && !facilitatorCheck.ok ? "field field-error" : "field"}>
               <label htmlFor="facilitator-url">Facilitator address</label>
@@ -201,7 +201,7 @@ export function PayerDashboard() {
           <section className="stack" aria-labelledby="sessions-title">
             <h2 id="sessions-title" className="h-section">Agent keys</h2>
             <p className="muted">
-              Each key can spend only inside the limits you set, which the vault enforces on chain. The keys themselves are made by the proxy or the wallet MCP on your machine; this page only ever sees their public addresses.
+              Keys spend only inside your limits, enforced on chain. This page sees their public addresses.
             </p>
             {view && view.sessions.length === 0 ? (
               <EmptyState title="No agent keys authorised" icon="key" testid="no-sessions">
@@ -275,7 +275,7 @@ export function PayerDashboard() {
           <section className="card card-solid stack" aria-labelledby="authorize-title">
             <h2 id="authorize-title" className="h-card">Authorise an agent key</h2>
             <p className="muted">
-              Sets a budget, a cap per call, an expiry and the tools the key may pay for. The key cannot raise its own limits; only this wallet can change them. Enter the key&apos;s public address only.
+              Set a budget, call cap, expiry and tools. Enter the key&apos;s public address; this wallet alone changes limits.
             </p>
             <form className="stack" onSubmit={(e) => void onAuthorize(e)} noValidate>
               <div className="field">

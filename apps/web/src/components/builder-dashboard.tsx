@@ -22,8 +22,9 @@ import { WalletBar } from "./wallet-bar";
 export function NotConfigured({ what }: { what: string }) {
   return (
     <EmptyState title="Contracts not configured" icon="plug" testid="not-configured" level={2}>
+      <p>This site has no router and vault address set, so {what} has nothing to read.</p>
       <p>
-        This site has no router and vault address set, so {what} has nothing to read. The deployer sets <code>NEXT_PUBLIC_ROUTER_ADDRESS</code> and <code>NEXT_PUBLIC_VAULT_ADDRESS</code>. The addresses of a deployed router are listed on the evidence page, if there are any.
+        The deployer sets <code>NEXT_PUBLIC_ROUTER_ADDRESS</code> and <code>NEXT_PUBLIC_VAULT_ADDRESS</code>.
       </p>
     </EmptyState>
   );
@@ -174,9 +175,7 @@ export function BuilderDashboard() {
 
               <section className="card card-solid stack" aria-labelledby="withdraw-title">
                 <h2 id="withdraw-title" className="h-card">Withdraw</h2>
-                <p className="muted">
-                  Moves earnings from the router to an address you choose. You review the amount, the recipient and the network fee before your wallet opens.
-                </p>
+                <p className="muted">Send earnings to any address. You review amount, recipient and network fee before your wallet opens.</p>
                 <form className="stack" onSubmit={(e) => void review(e)} noValidate>
                   <div className="field-row">
                     <div className={formError ? "field field-error" : "field"}>
