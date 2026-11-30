@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { Flag, RoleInfo, TokenRisk } from "@sluice/paid-tools/tokenRisk";
 import { QUSDC_ADDRESS } from "@sluice/sdk/protocol";
 import { shortAddress } from "../lib/format";
+import { Skeleton } from "./ui/skeleton";
 
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 
@@ -139,6 +140,7 @@ export function RiskPanel() {
           {busy ? "Reading the chain…" : "Check this token"}
         </button>
       </div>
+      {busy ? <Skeleton text="Reading the token's code and roles…" /> : null}
       {outcome && !outcome.ok ? <p className="banner banner-error" role="alert" data-testid="risk-error">{outcome.message}</p> : null}
       {outcome?.ok ? <RiskResult risk={outcome.result} /> : null}
     </div>

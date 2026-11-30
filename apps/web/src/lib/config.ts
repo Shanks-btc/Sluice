@@ -188,3 +188,8 @@ export function loadConfigFromProcess(): AppConfig {
   for (const name of PUBLIC_ENV_NAMES) env[name] = process.env[name];
   return readConfig(env);
 }
+
+/** The server's own two settings for counting paid calls from the chain: the RPC to read through and the block to start at. Server code only. */
+export function summaryEnvFromProcess(): { rpcUrl: string | undefined; fromBlock: number | null } {
+  return { rpcUrl: process.env["SLUICE_RPC_URL"], fromBlock: Number(process.env["SLUICE_FROM_BLOCK"]) || null };
+}

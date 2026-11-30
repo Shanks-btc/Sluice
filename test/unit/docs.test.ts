@@ -596,7 +596,7 @@ describe("Docs: commands, variables and layout are real", () => {
     });
 
     it("every source file in the repository is in the layout", () => {
-      // Build output and generated files are git-ignored, so they are not part of the source. The screenshots folder is listed, but its
+      // Build output and generated files are git-ignored, so they are not part of the source. The screenshot folders are listed, but their
       // images are not named one by one.
       // The rehearsal's state file and its folder are git-ignored too. Secret files (key files, env files, the deployment record and the
       // local run's folder) are left out by safeReaddir, and none of them is ever listed in a document.
@@ -605,7 +605,7 @@ describe("Docs: commands, variables and layout are real", () => {
         safeReaddir(join(root, dir)).flatMap((name) => {
           if (ignored.has(name) || name.endsWith(".tsbuildinfo")) return [];
           const rel = dir ? `${dir}/${name}` : name;
-          if (dir === "design/screenshots/slice3" || dir === "design/screenshots/slice5") return [];
+          if (dir === "design/screenshots/slice3" || dir === "design/screenshots/slice5" || dir === "docs/ui-review") return [];
           return statSync(join(root, rel)).isDirectory() ? walk(rel) : [rel];
         });
       for (const file of walk("")) expect(listed.has(file), `${file} is missing from the README layout`).to.equal(true);

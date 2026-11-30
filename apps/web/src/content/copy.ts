@@ -107,7 +107,7 @@ export const FACILITATOR_LIMITS = [
 export function liveLimits(sessionCapUnits: number): string[] {
   const cap = (sessionCapUnits / 1_000_000).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 6 });
   return [
-    `This site lets one session put at most ${cap} QUSDC in the router, and keeps the prepaid balance it tops up at or below that. A single paid call is held to the same ceiling. The contracts have no such limit; it is the site's own.`,
+    `The demo page lets one session put at most ${cap} QUSDC in the router, and keeps the prepaid balance it tops up at or below that. A single paid call on this site is held to the same ceiling. The wallet page's deposit and the contracts have no such limit; it is the demo's own.`,
     "The fee is taken from the builder's side and is capped in the contract at 2% (200 basis points). A payer pays exactly the price they signed.",
     "An agent key spends only inside the budget, the cap per call, the expiry and the tool list its owner set, and the vault enforces them on chain.",
     "A signed payment can be used once, for the price and the payee it names, and expires within the hour.",

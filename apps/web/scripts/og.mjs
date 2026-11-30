@@ -1,7 +1,8 @@
 // Draws public/og.png, the image a link preview shows, from the design tokens and the brand mark. Run by hand after a change to either:
 //   node apps/web/scripts/og.mjs
-// It reads the colours from src/design/tokens.css (so the image cannot drift from the site) and the mark from public/brand/mark.svg,
-// renders a page in the system's Edge through playwright-core, and saves a 1200 by 630 PNG. It reaches no network.
+// It reads the colours from src/design/tokens.css (so the image cannot drift from the site), the fonts from the @fontsource packages and the
+// mark from public/brand/mark.svg, renders a page in the system's Edge through playwright-core, and saves a 1200 by 630 PNG. It reaches no
+// network.
 /* global document */
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -20,37 +21,49 @@ const token = (name) => {
   if (!m) throw new Error(`token --${name} not found`);
   return m[1];
 };
-const c = { ice: token("c-ice"), sky: token("c-sky"), ink: token("c-ink"), accent: token("c-accent"), waterA: token("water-a"), waterB: token("water-b"), waterC: token("water-c") };
+const c = { ice: token("c-ice"), card: token("c-card"), ink: token("c-ink"), ink2: token("c-ink-2"), accent: token("c-accent"), waterA: token("water-a"), waterB: token("water-b"), waterC: token("water-c") };
 
-// The first sentence of the idea, word for word.
+// The headline of the landing page, and the first sentence of the idea, word for word.
+const page = readFileSync(join(web, "src", "app", "page.tsx"), "utf8");
+const headline = /<h1 className="display">\s*<span>([^<]+)<\/span>\s*<span>([^<]+)<\/span>/.exec(page);
+if (!headline) throw new Error("the headline was not found in the landing page");
 const copy = readFileSync(join(web, "src", "content", "copy.ts"), "utf8");
 const sentence = /IDEA_SENTENCES = \[\s*"([^"]+)"/.exec(copy)?.[1];
 if (!sentence) throw new Error("the idea's first sentence was not found in copy.ts");
 
+const font = (pkg, file) => pathToFileURL(join(dirname(require.resolve(`${pkg}/package.json`)), "files", file)).href;
+const mark = pathToFileURL(join(web, "public/brand/mark.svg")).href;
+
 const html = `<!doctype html><html><head><meta charset="utf-8"><style>
-@font-face{font-family:"Inter Tight";font-weight:600;src:url("${pathToFileURL(join(web, "public/fonts/inter-tight-latin-600-normal.woff2"))}") format("woff2")}
-@font-face{font-family:"IBM Plex Mono";font-weight:400;src:url("${pathToFileURL(join(web, "public/fonts/ibm-plex-mono-latin-400-normal.woff2"))}") format("woff2")}
-*{box-sizing:border-box}body{margin:0;width:1200px;height:630px;position:relative;overflow:hidden;font-family:"Inter Tight",sans-serif;color:${c.ink};background:linear-gradient(180deg,${c.ice} 0%,${c.sky} 100%)}
-.brand{position:absolute;left:72px;top:60px;display:flex;align-items:center;gap:18px;font-size:44px;font-weight:600;letter-spacing:-0.03em}
+@font-face{font-family:"Outfit";font-weight:100 900;src:url("${font("@fontsource-variable/outfit", "outfit-latin-wght-normal.woff2")}") format("woff2")}
+@font-face{font-family:"Inter";font-weight:100 900;src:url("${font("@fontsource-variable/inter", "inter-latin-wght-normal.woff2")}") format("woff2")}
+*{box-sizing:border-box;margin:0}
+body{width:1200px;height:630px;position:relative;overflow:hidden;font-family:"Inter",sans-serif;color:${c.ink};background:linear-gradient(180deg,${c.card} 0%,${c.ice} 100%)}
+.brand{position:absolute;left:80px;top:64px;display:flex;align-items:center;gap:16px;font-family:"Outfit";font-size:44px;font-weight:500;letter-spacing:-0.02em}
 .brand img{width:56px;height:56px}
-.tag{position:absolute;right:72px;top:72px;font-family:"IBM Plex Mono",monospace;font-size:20px;letter-spacing:.08em;text-transform:uppercase}
-.idea{position:absolute;left:72px;right:72px;top:168px;font-size:46px;line-height:1.15;font-weight:600;letter-spacing:-0.025em}
-svg{position:absolute;left:0;bottom:0;width:1200px;height:170px}
+.pill{position:absolute;right:80px;top:70px;display:flex;align-items:center;gap:10px;padding:10px 22px;border-radius:999px;background:${c.card};border:1px solid ${c.waterA};font-size:20px;font-weight:500;color:${c.ink2}}
+.pill i{width:12px;height:12px;border-radius:4px;background:${c.waterA}}.pill i+i{background:${c.accent}}.pill i+i+i{background:${c.waterC}}
+h1{position:absolute;left:80px;top:196px;font-family:"Outfit";font-size:80px;line-height:1.08;font-weight:300;letter-spacing:-0.03em}
+h1 span{display:block}
+p{position:absolute;left:80px;top:410px;width:760px;font-size:27px;line-height:1.45;color:${c.ink2}}
+.shape{position:absolute}
+.a{right:-30px;bottom:-20px;width:330px;height:330px;background:linear-gradient(160deg,${c.waterA},${c.waterC});clip-path:polygon(0 0,46% 0,46% 30%,73% 30%,73% 60%,100% 60%,100% 100%,0 100%);opacity:.75;transform:rotate(-6deg)}
+.b{right:250px;top:150px;width:120px;height:80px;border-radius:26px;background:${c.waterA};filter:blur(10px);opacity:.6;transform:rotate(-18deg)}
 </style></head><body>
-<div class="brand"><img src="${pathToFileURL(join(web, "public/brand/mark.svg"))}" alt=""> Sluice</div>
-<div class="tag">Payments for MCP tools on QIE</div>
-<div class="idea">${sentence}</div>
-<svg viewBox="0 0 1200 170"><path d="M0 44H400V170H0z" fill="${c.waterA}"/><path d="M400 84H800V170H400z" fill="${c.waterB}"/><path d="M800 124H1200V170H800z" fill="${c.waterC}"/>
-<g fill="${c.ink}" opacity=".85"><rect x="396" y="26" width="8" height="144" rx="2"/><rect x="388" y="18" width="24" height="10" rx="3"/><rect x="796" y="66" width="8" height="104" rx="2"/><rect x="788" y="58" width="24" height="10" rx="3"/></g>
-<circle cx="560" cy="76" r="7" fill="${c.accent}"/></svg></body></html>`;
+<div class="shape b"></div><div class="shape a"></div>
+<div class="brand"><img src="${mark}" alt=""> Sluice</div>
+<div class="pill"><i></i><i></i><i></i>Payments for MCP tools on QIE</div>
+<h1><span>${headline[1]}</span><span>${headline[2]}</span></h1>
+<p>${sentence}</p>
+</body></html>`;
 
 const dir = mkdtempSync(join(tmpdir(), "sluice-og-"));
 const file = join(dir, "og.html");
 writeFileSync(file, html);
-const browser = await chromium.launch({ channel: "msedge", headless: true });
-const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
-await page.goto(pathToFileURL(file).href);
-await page.evaluate(() => document.fonts.ready);
-await page.screenshot({ path: join(web, "public", "og.png"), clip: { x: 0, y: 0, width: 1200, height: 630 } });
+const browser = await chromium.launch({ channel: "msedge", headless: true, args: ["--disable-gpu"] });
+const tab = await browser.newPage({ viewport: { width: 1200, height: 630 } });
+await tab.goto(pathToFileURL(file).href);
+await tab.evaluate(() => document.fonts.ready);
+await tab.screenshot({ path: join(web, "public", "og.png"), clip: { x: 0, y: 0, width: 1200, height: 630 } });
 await browser.close();
 console.log("og: public/og.png written");

@@ -15,7 +15,7 @@ export function DemoBody() {
           Connect a wallet, put a small amount in the router, pay for a tool call with one signed message, and follow the payment to its settlement on chain. Every step shows what your wallet will be asked to sign before it opens. The sandbox tab runs a simulated call with no wallet and no funds.
         </p>
       </PageHead>
-      <div className="wrap stack gap-xl demo">
+      <div className="wrap stack gap-xl demo page-body">
         <WalletProvider>
           <DemoTabs
             live={<LiveDemo />}
@@ -28,14 +28,16 @@ export function DemoBody() {
             }
           />
         </WalletProvider>
-        <section id="facilitator" aria-labelledby="fac-title" className="stack gap-lg">
-          <h2 id="fac-title" className="h-section">Read a facilitator</h2>
-          <FacilitatorPanel />
-        </section>
-        <section id="risk" aria-labelledby="risk-title" className="stack gap-lg">
-          <h2 id="risk-title" className="h-section">Risk check</h2>
-          <RiskPanel />
-        </section>
+        <div className="two-columns">
+          <section id="facilitator" aria-labelledby="fac-title" className="stack">
+            <h2 id="fac-title" className="h-section">Read a facilitator</h2>
+            <FacilitatorPanel />
+          </section>
+          <section id="risk" aria-labelledby="risk-title" className="stack">
+            <h2 id="risk-title" className="h-section">Risk check</h2>
+            <RiskPanel />
+          </section>
+        </div>
       </div>
     </>
   );

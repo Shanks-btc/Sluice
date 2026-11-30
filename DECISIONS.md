@@ -497,3 +497,23 @@ reasoning each. Anything the founder should reverse can be reversed without touc
 362. **The hosted call's transaction is written in the test**, because which call went through the hosted services is not something the file can say.
 363. **The paid-call page says that its block records the settlement row only**, and gives the command for the batch. The block was not changed.
 364. **The local-run page no longer gives a number of paid-call settlements**, since a row with its addresses and one of its amounts did not come from it.
+
+## The interface redrawn (2026-11-30)
+
+365. **The colour tokens are as they were.** New tokens are the spacing, radius and type scales, one soft shadow, and tints made with `color-mix` from existing colours. The tints are decoration, with no text on them.
+366. **Outfit, Inter and IBM Plex Mono are loaded with `next/font` from the repository's own dependencies**, so nothing is fetched from a font service when the site is built or viewed. Inter Tight, Instrument Serif and the script that copied the font files were removed.
+367. **No picture of the product is an image.** Each framed preview on the landing page is made of the site's own components and is labelled Live, Sandbox (the spec's test messages, example code, or a local node or testnet) or Not read.
+368. **The label at the top of the landing page says Live on QIE mainnet only when mainnet rows show a deployment and a settled payment.** The status badges of the four components stay as the README's table has them.
+369. **The header's status light is read on the server and reuses a reading for up to fifteen minutes**, because each reading of a hosted facilitator costs commands from the database's free allowance. It is green only for a reading that found everything working, and reads nothing where no service is set.
+370. **The landing page and the evidence page share one count of paid calls**, kept for a minute. The landing page waits four seconds at most for it and reuses a complete one for ten minutes, because a count takes one request for every few thousand blocks. It then says that the count was not ready, and shows no figure it did not read.
+371. **The headline is shortened to Builders get paid. Agents pay per request.** The idea follows it, word for word.
+372. **The sections the landing page had are kept** (the problem, the safety model, how this differs, the risks and the status badges), below the new ones. The drawing of the mechanism was replaced by the five steps of a call.
+373. **The sentence about the deposit cap now names the demo page.** It said the site holds a session to the cap, and the wallet page's deposit does not apply it.
+374. **On the demo a tool is chosen from cards**, with chips and a search that filter what is shown and change nothing else. The builder's test call keeps a menu. A card counts the calls this page has seen settle, or, on the builder page, those among the latest settlements read.
+375. **No daily cap is drawn for a tool**, because nothing the pages read gives one. The bars show real limits: the demo's cap against the prepaid balance, each agent key's budget, and the relayer's budget for the day where the facilitator reader has read it.
+376. **The status page says whether the relayer is below its alert level, not what the level is**, because the reading it makes carries the answer and not the figure.
+377. **What the project is built with is shown as names in text**, with no company logo.
+378. **The terms and the privacy notice gained a list of their sections and nothing else.**
+379. **The style policy in development leaves out the nonce**, because a browser ignores the inline allowance beside one and the development server's own styles were refused. The production policy is unchanged.
+380. **One browser check and one document test changed.** The check of the builder's tool list counts cards where it counted table rows, and the test of the repository layout does not name the screenshots one by one. A new test file covers the interface's own logic.
+381. **The screenshots in `docs/ui-review` come from a local test chain**, saved as JPEG to keep the folder small.

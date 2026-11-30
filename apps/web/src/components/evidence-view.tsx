@@ -2,11 +2,15 @@
 // every table says how to check it again. The counts are shown only when they were actually read from the chain: a missing router or an
 // unreachable node is said in words, and is never shown as zero.
 import type { EvidenceRow } from "../../../../src/evidence";
-import { formatUsdc, shortAddress, shortHash } from "../lib/format";
-import { MAINNET, explorerAddressUrl, explorerTxUrl } from "../lib/networks";
-import { countOwn, ownRowsSentence } from "../lib/own-rows";
+import { evidenceStats } from "../lib/evidence-stats";
+import { formatUsdc } from "../lib/format";
+import { MAINNET, explorerAddressUrl } from "../lib/networks";
+import { countOwn, ownRowsPhrase, ownRowsSentence } from "../lib/own-rows";
 import type { NetworkInfo } from "../lib/networks";
 import type { SummaryAnswer } from "../lib/summary-handler";
+import { EvidenceRows } from "./evidence-rows";
+import { EmptyState } from "./ui/empty-state";
+import { StatTile } from "./ui/stat-tile";
 
 export const RECHECK_COMMAND = "pnpm evidence:check";
 export const SUMMARY_COMMAND = "pnpm evidence:summary";
@@ -53,6 +57,18 @@ export function ContractsNote({ rows, router, vault, network, shown }: { rows: r
   );
 }
 
+/** The page's figures, counted from the mainnet rows: a figure of rows always says how many are the project's own. */
+export function EvidenceTiles({ rows, own }: { rows: readonly EvidenceRow[]; own: readonly string[] }) {
+  const stats = evidenceStats(rows, own);
+  return (
+    <div className="stats" data-testid="evidence-tiles">
+      <StatTile label="Mainnet rows" value={stats.mainnet} note={`Verified rows${ownRowsPhrase(stats.mainnet, stats.ownMainnet)}.`} testid="tile-rows" />
+      <StatTile label="Settlement transactions" value={stats.settlementTxs} note="Different transactions that show a payment settled." testid="tile-settlements" />
+      <StatTile label="Outside payers" value={stats.outsidePayers} note="Payers in those rows that are not on the published founder list." testid="tile-outside-payers" />
+    </div>
+  );
+}
+
 /** One network's rows. `own` is the founder list's addresses: how many of the rows are the project's own is said under them. */
 export function EvidenceTable({ network, rows, own }: { network: "mainnet" | "testnet"; rows: readonly EvidenceRow[]; own: readonly string[] }) {
   const mine = rows.filter((r) => r.network === network);
@@ -61,44 +77,11 @@ export function EvidenceTable({ network, rows, own }: { network: "mainnet" | "te
     <section className="stack" aria-labelledby={`ev-${network}`} data-testid={`evidence-${network}`}>
       <h2 id={`ev-${network}`} className="h-section">{title}</h2>
       {mine.length === 0 ? (
-        <div className="empty" data-testid={`evidence-${network}-empty`}>
-          <h3>No verified rows</h3>
+        <EmptyState title="No verified rows" icon="document" testid={`evidence-${network}-empty`}>
           <p>No transaction on {network === "mainnet" ? "QIE mainnet" : "QIE testnet"} is recorded, so this table is empty. A row is added after a real transaction, and is then checked against the chain.</p>
-        </div>
+        </EmptyState>
       ) : (
-        <div className="table-wrap">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Date (UTC)</th>
-                <th>Event</th>
-                <th>Transaction</th>
-                <th>Block</th>
-                <th>Contract</th>
-                <th className="right">Amount (QUSDC)</th>
-                <th>Who</th>
-              </tr>
-            </thead>
-            <tbody>
-              {mine.map((r) => {
-                const url = network === "mainnet" ? explorerTxUrl(r.hash, MAINNET) : undefined;
-                return (
-                  <tr key={`${r.hash}-${r.event}`}>
-                    <td data-label="Date (UTC)"><time dateTime={r.date}>{r.date}</time></td>
-                    <td data-label="Event">{r.event}</td>
-                    <td data-label="Transaction" className="mono">
-                      {url ? <a className="link" href={url} rel="noopener noreferrer" target="_blank">{shortHash(r.hash)}</a> : shortHash(r.hash)}
-                    </td>
-                    <td data-label="Block" className="num">{r.block}</td>
-                    <td data-label="Contract" className="address">{shortAddress(r.contract)}</td>
-                    <td data-label="Amount" className="right amount">{r.amount}</td>
-                    <td data-label="Who" className="address">{shortAddress(r.who)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <EvidenceRows network={network} rows={mine} />
       )}
       {mine.length > 0 ? <p data-testid={`evidence-${network}-own`}>{ownRowsSentence(network, mine.length, countOwn(mine, own))}</p> : null}
       <p className="muted">
@@ -118,20 +101,19 @@ export function SummaryView({ answer, founder }: { answer: SummaryAnswer; founde
       {answer.state === "ok" ? (
         <>
           <div className="stats">
-            <div className="card card-solid stat"><span className="stat-label">Paid calls counted</span><span className="stat-value" data-testid="paid-calls">{answer.paidCalls}</span></div>
-            <div className="card card-solid stat"><span className="stat-label">Distinct payers</span><span className="stat-value" data-testid="distinct-payers">{answer.distinctPayers}</span></div>
-            <div className="card card-solid stat"><span className="stat-label">Distinct builders</span><span className="stat-value" data-testid="distinct-builders">{answer.distinctBuilders}</span></div>
-            <div className="card card-solid stat"><span className="stat-label">QUSDC paid</span><span className="stat-value">{formatUsdc(BigInt(answer.amountUnits))}</span></div>
+            <StatTile label="Paid calls counted" value={answer.paidCalls} testid="paid-calls" />
+            <StatTile label="Distinct payers" value={answer.distinctPayers} testid="distinct-payers" />
+            <StatTile label="Distinct builders" value={answer.distinctBuilders} testid="distinct-builders" />
+            <StatTile label="QUSDC paid" value={formatUsdc(BigInt(answer.amountUnits))} />
           </div>
           <p className="muted">
-            Blocks {answer.fromBlock.toLocaleString("en-US")} to {answer.toBlock.toLocaleString("en-US")} on router {answer.router}. Settled events found: {answer.settledEvents}; left out as founder wallets: {answer.excluded}.
+            Blocks {answer.fromBlock.toLocaleString("en-US")} to {answer.toBlock.toLocaleString("en-US")} on router <span className="address">{answer.router}</span>. Settled events found: {answer.settledEvents}; left out as founder wallets: {answer.excluded}.
           </p>
         </>
       ) : (
-        <div className="empty" data-testid="summary-empty" data-state={answer.state}>
-          <h3>{answer.state === "not_configured" ? "No counts to show" : "The counts could not be read"}</h3>
+        <EmptyState title={answer.state === "not_configured" ? "No counts to show" : "The counts could not be read"} icon="help" testid="summary-empty" state={answer.state}>
           <p>{answer.reason}</p>
-        </div>
+        </EmptyState>
       )}
     </section>
   );

@@ -179,11 +179,11 @@ On the real QUSDC the risk check reports the finding in [docs/RISKS.md](docs/RIS
 
 ## Web app
 
-[apps/web](apps/web) is a Next.js 16 app that shows what exists and lets a person use the contracts from a wallet. It follows the design system of the founder's other projects (the fonts, the type scale, the pill buttons, the footer's structure), written again from scratch, with its colours in one file, `apps/web/src/design/tokens.css`, in a light and a dark theme. The light palette was sampled from the reference screenshot `design/reference/palette-promptiq.png`, and only its colours were used. [design/PALETTE.md](design/PALETTE.md) lists every sampled value with the pixels it came from, the final colours for both themes, and each value that was adjusted to meet WCAG AA, with the contrast ratios before and after.
+[apps/web](apps/web) is a Next.js 16 app that shows what exists and lets a person use the contracts from a wallet. Its layout, type and components were redrawn on 2026-11-30 as a small library in `apps/web/src/components/ui`, with the headings in Outfit, the text in Inter and amounts and addresses in IBM Plex Mono, all served from the site itself. Its colours are in one file, `apps/web/src/design/tokens.css`, in a light and a dark theme. The light palette was sampled from the reference screenshot `design/reference/palette-promptiq.png`, and only its colours were used. [design/PALETTE.md](design/PALETTE.md) lists every sampled value with the pixels it came from, the final colours for both themes, and each value that was adjusted to meet WCAG AA, with the contrast ratios before and after.
 
 | Page | What it does |
 | --- | --- |
-| `/` | The idea, word for word, three steps from a priced tool to a settled payment, a proof strip, the mechanism, the safety model, how this differs, the risks including QUSDC's admin, and a status badge for the contracts, the facilitator, the proxy and the wallet MCP. |
+| `/` | A short headline with the idea, word for word, under it; the product in four tabs; what it is built with; four panels on paying per request, getting paid, verifying payments and the limits; the five steps of a paid call; the counts from the evidence file and from the chain, with a proof strip; the problem, the safety model, how this differs, the risks including QUSDC's admin, and a status badge for the contracts, the facilitator, the proxy and the wallet MCP. |
 | `/demo` | Opens on a real payment, "Real payment": connect a wallet, see its QUSDC, QIE and prepaid balances, put in a small deposit (0.10 QUSDC to start, with a cap), pay a hosted tool server for one call with one signed message, and follow it to its settlement and receipt. Every step shows what the wallet will be asked to sign before it opens. A second tab, "Sandbox (no funds)", is a simulated walkthrough with a banner that says "Simulated — no real funds, no chain". Below both: a panel that reads a facilitator's health and status at an address you paste, and a read-only risk check for a token, with QUSDC as the default. |
 | `/builder` | Earnings, the latest settlements and the fee in effect, read from the router, a withdrawal that is reviewed before the wallet opens, the hosted tool server's tools and prices, a test call that pays for one of them, and the SDK call that puts a price on a tool. |
 | `/wallet` | A wallet's QUSDC, its prepaid balance and its agent keys with their limits, the flows to deposit, refund, authorise an agent key and revoke it, and its history read from the chain's events, with explorer links, pages and a CSV download. |
@@ -193,7 +193,7 @@ On the real QUSDC the risk check reports the finding in [docs/RISKS.md](docs/RIS
 | `/docs` | The spec, the risks, the gas report, the decisions and the package documents, rendered from the repository's files when the site is built, and a page on connecting a real MCP client. |
 | `/evidence` | The rows of `docs/EVIDENCE.md` with explorer links and the command that re-checks them, and the paid-call counts that `pnpm evidence:summary` prints. |
 
-**What it shows and what it will not.** The proof strip lists a transaction only if `docs/EVIDENCE.md` has a row for it, with a link to the QIE explorer. With no mainnet row it says so, and it may show a sample from a local fork, labelled "Sample from a local fork — not mainnet", with no link. No page shows a number that did not come from the chain or the evidence file, and a status badge says Live only when the evidence file holds a verified mainnet row for every event the component rests on. A test fails the build if any of this stops being true.
+**What it shows and what it will not.** The proof strip lists a transaction only if `docs/EVIDENCE.md` has a row for it, with a link to the QIE explorer. With no mainnet row it says so, and it may show a sample from a local fork, labelled "Sample from a local fork — not mainnet", with no link. No page shows a figure that did not come from the chain, the evidence file or a service's own report; each framed piece of the product on the landing page is labelled Live, Sandbox or Not read; and a status badge says Live only when the evidence file holds a verified mainnet row for every event the component rests on. A test fails the build if any of this stops being true.
 
 **Real and simulated.** The demo's real-payment tab uses your wallet, the chain, a hosted tool server and a facilitator, and nothing on it is simulated: when a piece is not set up it says which, and stops. It names the network on every review (a local node says "no real funds"), keeps one session's deposits under the page's cap, and writes out what the wallet will be asked to sign before the wallet opens. A call is never signed before you press Confirm, and a second press of Confirm does not sign a second time. The sandbox tab's walkthrough runs entirely in the browser, on the messages in `docs/spec-vectors.json` (signed by throwaway keys that were discarded), and runs the SDK's own checks on them. It uses no chain and no funds, and it is never counted or shown as evidence of anything on mainnet. The facilitator panel is a real connection: it reads `/health` and `/status` from the address you paste, over https or on your own machine, and sends nothing. The network you are checking starts on "Local" and is never set to mainnet for you. The builder and wallet pages read the router through an RPC and send through your wallet, and only after a review step that lists what the wallet will be asked to approve; a wallet that holds no QIE is offered the facilitator route, in which the wallet signs and a facilitator pays the gas.
 
@@ -211,7 +211,7 @@ On the real QUSDC the risk check reports the finding in [docs/RISKS.md](docs/RIS
 | `NEXT_PUBLIC_GITHUB_URL` | The project's repository. The footer and the documents link to it only when it is set. | `https://github.com/your-name/sluice` |
 | `NEXT_PUBLIC_SITE_URL` | Where the site is served, for link previews. | `https://sluice.example` |
 
-**Run it.** After `pnpm install` and `pnpm build`, `pnpm web:build` writes `apps/web/src/generated/content.json` from the repository's documents, copies the fonts and builds the app; `pnpm web:start` serves it, and `pnpm web:dev` runs it for development. [docs/DEPLOY-WEB.md](docs/DEPLOY-WEB.md) lists the steps for putting it on Vercel, which this repository does not do.
+**Run it.** After `pnpm install` and `pnpm build`, `pnpm web:build` writes `apps/web/src/generated/content.json` from the repository's documents, builds the app, with its fonts served from the repository's own dependencies; `pnpm web:start` serves it, and `pnpm web:dev` runs it for development. [docs/DEPLOY-WEB.md](docs/DEPLOY-WEB.md) lists the steps for putting it on Vercel, which this repository does not do.
 
 **Run it live.** The real-payment tab needs four things behind it, and says which is missing when one is not set: the deployed router and vault (`NEXT_PUBLIC_ROUTER_ADDRESS`, `NEXT_PUBLIC_VAULT_ADDRESS`), a facilitator (`NEXT_PUBLIC_FACILITATOR_URL`, hosted as [docs/DEPLOY-FACILITATOR.md](docs/DEPLOY-FACILITATOR.md) describes), a hosted tool server (`NEXT_PUBLIC_TOOLS_URL`, hosted as [docs/DEPLOY-TOOL-SERVER.md](docs/DEPLOY-TOOL-SERVER.md) describes) and the chain id. Each service has to name this site's origin in its own list of allowed sites. [docs/OPERATIONS.md](docs/OPERATIONS.md) is the day-to-day guide for running them: the daily checks, the alerts, the kill-switch drill, backing up the facilitator's journal, rotating a key and what to do in an incident. The settled payments in [docs/EVIDENCE.md](docs/EVIDENCE.md) are founder-run, and no row says which program signed one, so nothing recorded shows this tab working on QIE.
 
@@ -332,7 +332,7 @@ A test keeps this section, the status table and the evidence file in agreement.
 
 ## Safety and tests
 
-`pnpm test` runs **2031** tests on a local chain. `pnpm test:fork` runs **48** tests against a fork of QIE mainnet with the real QUSDC and the real QIEDEX pool. A test counts them without running them and fails if these numbers are out of date.
+`pnpm test` runs **2045** tests on a local chain. `pnpm test:fork` runs **48** tests against a fork of QIE mainnet with the real QUSDC and the real QIEDEX pool. A test counts them without running them and fails if these numbers are out of date.
 
 What they cover:
 
@@ -613,7 +613,6 @@ apps/
       og.png                      the link-preview image, drawn by scripts/og.mjs
       theme-init.js               applies the saved theme before the page paints
     scripts/
-      fonts.mjs                   copies the fonts into public/fonts
       og.mjs                      draws og.png from the tokens and the mark
     snippets/
       wrap-tool.ts                the SDK call in the builder's guide, type-checked by a test
@@ -645,13 +644,13 @@ apps/
         wallet/
           page.tsx                the payer and agent budget page
         error.tsx                 the error page
+        fonts.ts                  the three fonts, loaded with next/font
         global-error.tsx          the last-resort error page
         icon.svg                  the favicon
         layout.tsx                the page frame, the metadata and the nonce
         not-found.tsx             the 404 page
         page.tsx                  the landing page
       components/
-        art.tsx                   the channel drawing and the mechanism diagram
         brand.tsx                 the mark and the wordmark
         builder-dashboard.tsx     earnings, settlements and withdraw
         builder-tools.tsx         the hosted tool server's tools and prices, and the builder's test call
@@ -660,30 +659,58 @@ apps/
         demo-simulation.tsx       the simulated walkthrough
         demo-tabs.tsx             the two tabs, Real payment and Sandbox (no funds)
         doc-view.tsx              the documents' sidebar, contents and text
+        evidence-rows.tsx         one network's rows, with the chips that show one claim type
         evidence-view.tsx         the evidence tables and the counts
         flow-dialog.tsx           the review step before a wallet opens
         footer.tsx                the footer
+        health-cards.tsx          a card for each service, from a status reading
         history-panel.tsx         a wallet's history from the chain, with pages and a CSV file
+        home/                     
+          flow-steps.tsx          one paid call in five steps
+          previews.tsx            the framed pieces of the product on the landing page
+          proof.tsx               the landing page's counts, from the evidence file and from the chain
         legal-doc.tsx             a legal document without the repository's draft line
         live-demo.tsx             connect, balances, a small deposit and a paid call
         nav.tsx                   the navigation and the theme toggle
+        network-status.tsx        the header's status light
         page-head.tsx             the heading of a page
         paid-call-dialog.tsx      the review before a call is signed, and what happened
         paid-call-panel.tsx       choosing a tool, paying for it and following it to settlement
         payer-dashboard.tsx       balances, agent keys and their flows
         proof-strip.tsx           real transactions from the evidence file
+        prose-enhancer.tsx        copy buttons and section links on a rendered document
         providers.tsx             the settings, the wallet and the chain reader
         risk-panel.tsx            the token risk check
         security-view.tsx         the security page's body
         status-badge.tsx          the status badges
         status-view.tsx           the status page's body
+        tool-picker.tsx           choosing a priced tool, with chips and a search box
+        trust-strip.tsx           what the project is built with, as names
+        ui/                       
+          address-chip.tsx        an address with copy and explorer buttons
+          button.tsx              the four kinds of button
+          chip.tsx                filter chips
+          code-block.tsx          a code sample with a copy button
+          empty-state.tsx         what is shown when there is nothing yet
+          framed-mock.tsx         a frame around a piece of the product, labelled Live or Sandbox
+          icons.tsx               the line icons
+          page-toc.tsx            a long page's list of its sections
+          panel.tsx               the large section card and its feature chips
+          pill.tsx                pill labels and state badges
+          progress-bar.tsx        how much of a limit is used
+          skeleton.tsx            the loading state
+          stat-tile.tsx           one figure with its name
+          stepper.tsx             where a person is in a sequence
+          tabs.tsx                tabs that work from the keyboard
+          toast.tsx               short notices
+          tool-card.tsx           one priced tool
+          tx-link.tsx             a transaction hash, linked where there is an explorer
         use-flow.ts               what a flow needs from the connected wallet
         wallet-bar.tsx            connect, network and wrong-network state
       content/
         copy.ts                   the idea's wording and text used on more than one page
         fork-sample.json          a sample written by the fork test, shown labelled as not mainnet
       design/
-        fonts.css                 the font faces
         pairs.ts                  every text and background pair the contrast test checks
         tokens.css                every colour, in a light and a dark theme
       lib/
@@ -694,13 +721,16 @@ apps/
         csp.ts                    the Content Security Policy
         eip1193.ts                talking to an injected wallet
         errors.ts                 what each failure says, what to do and what happened to the funds
+        evidence-stats.ts         the figures the pages count from evidence rows
         facilitator.ts            reading a facilitator's health and status
         flows.ts                  plan, confirm and send: deposit, withdraw, refund, authorise, revoke
         format.ts                 amounts, addresses and times
+        highlight.ts              the light colouring of a code sample
         history.ts                reading a wallet's events back from the chain, and its CSV
         liquidity.ts              the QUSDC market's depth, read from the chain
         live.ts                   the deposit cap and a call's arguments
         markdown.ts               the Markdown renderer
+        network-status.ts         what the header's status light shows
         networks.ts               QIE networks and chain parameters
         own-rows.ts               how many evidence rows are the project's own, and what a page says beside a count of rows
         paid-call.ts              a paid call: the price checks, the review, signing and the receipt
@@ -713,11 +743,14 @@ apps/
         service-status.ts         reading the services, judging them and the JSON route
         simulation.ts             the simulated walkthrough, from the spec's vectors
         summary-handler.ts        the evidence counts
+        summary-server.ts         the counts the evidence page and the landing page share
         theme.ts                  the theme choice
+        tool-catalogue.ts         how the example tools are grouped and searched
       styles/
         base.css                  reset, type and focus
-        site.css                  the layout of the pages
-        ui.css                    buttons, cards, fields, tables and prose
+        pages.css                 the layouts of the pages, and rendered documents
+        site.css                  navigation, footer and the landing page
+        ui.css                    the component library: buttons, cards, fields, tables and the rest
       proxy.ts                    sets the Content Security Policy for each request
       status.ts                   the status list, held to the README and the evidence
     test-support/
@@ -790,6 +823,7 @@ docs/
   RISKS.md                        risks and what backs each statement
   SPEC.md                         the Sluice payment scheme for MCP on QIE
   TERMS.md                        draft terms of use, for a lawyer to review
+  ui-review/                      screenshots of every route at 360, 768 and 1280 pixels, in both themes, from a local test chain
   TRY-IT-AGENT.md                 ten minutes as the owner of an agent
   TRY-IT-BUILDER.md               ten minutes as a tool builder
   founder-wallets.json            the versioned list of founder wallets the summary leaves out
@@ -1024,6 +1058,7 @@ test/
       live-pages.test.ts          what each live page and view shows in each state
       live-services.test.ts       the live pages against a real tool server, facilitator and chain
       routes.test.ts              the risk check and the evidence counts
+      ui.test.ts                  the interface's figures, status light, health cards, tool filter and code colouring
     AgentVault.test.ts            session keys
     PaymentRouter.test.ts         the router
     docs.test.ts                  README, docs and claims
@@ -1060,9 +1095,9 @@ Sluice is a submission to QIE Hackathon 3.0, in the AI and Autonomous Agents tra
 
 **Credits.** The payment messages and the facilitator interface follow the x402 specification and its MCP transport, at https://github.com/coinbase/x402. Sluice's scheme is independent of x402 and is not an official x402 scheme. [DECISIONS.md](DECISIONS.md) lists the choices made while building.
 
-**Libraries and tools.** Hardhat 2.17.4, ethers 6.8.1, hardhat-ethers 3.0.5, hardhat-chai-matchers 2.0.2, hardhat-network-helpers 1.0.10, chai 4.3.10, Mocha (through Hardhat), solc 0.8.24, TypeScript 5.3.3, ts-node 10.9.2, tsconfig-paths 4.2.0, cross-env 7.0.3, @modelcontextprotocol/sdk 1.32.2, zod 3.25.76. The web app adds Next.js 16.4.6, React 19.3.1, react-dom 19.3.1, @fontsource/inter-tight 5.3.0, @fontsource/ibm-plex-mono 5.3.0 and @fontsource/instrument-serif 5.3.0; its browser tests use playwright-core 1.64.1 with the system's Edge; and its lint uses ESLint 9.39.5, @eslint/js 9.39.5, typescript-eslint 8.73.0, eslint-plugin-react-hooks 7.1.1, eslint-plugin-jsx-a11y 6.10.2 and globals 17.14.0.
+**Libraries and tools.** Hardhat 2.17.4, ethers 6.8.1, hardhat-ethers 3.0.5, hardhat-chai-matchers 2.0.2, hardhat-network-helpers 1.0.10, chai 4.3.10, Mocha (through Hardhat), solc 0.8.24, TypeScript 5.3.3, ts-node 10.9.2, tsconfig-paths 4.2.0, cross-env 7.0.3, @modelcontextprotocol/sdk 1.32.2, zod 3.25.76. The web app adds Next.js 16.4.6, React 19.3.1, react-dom 19.3.1, @fontsource-variable/outfit 5.3.0, @fontsource-variable/inter 5.3.0 and @fontsource/ibm-plex-mono 5.3.0 (the three fonts, under the SIL Open Font Licence); its browser tests use playwright-core 1.64.1 with the system's Edge; and its lint uses ESLint 9.39.5, @eslint/js 9.39.5, typescript-eslint 8.73.0, eslint-plugin-react-hooks 7.1.1, eslint-plugin-jsx-a11y 6.10.2 and globals 17.14.0.
 
-**The web app's design.** Its fonts, type scale, spacing, radii, component shapes and the structure of its footer follow the founder's Veylo project, which was read for reference only and never changed. The code is written fresh for this repository, and none of Veylo's colours are used.
+**The web app's design.** The layout, type, spacing and components were redrawn on 2026-11-30 and the colour palette was kept as it was. The earlier design followed the founder's Veylo project, which was read for reference only and never changed. The code is written for this repository.
 
 ## License
 

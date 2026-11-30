@@ -8,6 +8,7 @@ import type { EvidenceRow } from "../../../../src/evidence";
 import { MAINNET, explorerTxUrl } from "../lib/networks";
 import { shortAddress, shortHash } from "../lib/format";
 import { countOwn, ownRowsPhrase, ownRowsSentence } from "../lib/own-rows";
+import { TxLink } from "./ui/tx-link";
 
 export type ForkSample = {
   source: "local fork";
@@ -25,31 +26,23 @@ export function ProofStrip({ rows, sample, limit = 6, own }: { rows: readonly Ev
   const testnet = rows.filter((r) => r.network === "testnet" && /^0x[0-9a-fA-F]{64}$/.test(r.hash));
   const shown = mainnet.slice(-limit).reverse();
   return (
-    <section className="proof card" aria-labelledby="proof-title" data-testid="proof-strip">
+    <section className="proof card card-solid" aria-labelledby="proof-title" data-testid="proof-strip">
       <div className="proof-head">
-        <h2 id="proof-title">Proof</h2>
+        <h3 id="proof-title">Recorded transactions</h3>
         <span className="tag tag-info">QIE mainnet · chain {MAINNET.chainId}</span>
       </div>
       {shown.length > 0 ? (
         <ul className="proof-list">
-          {shown.map((r) => {
-            const url = explorerTxUrl(r.hash, MAINNET);
-            return (
-              <li key={`${r.hash}-${r.event}`} data-kind="mainnet">
-                <span className="proof-event">{r.event}</span>
-                <span className="amount">{r.amount === "—" ? "" : `${r.amount} QUSDC`}</span>
-                <span className="address">{shortAddress(r.who)}</span>
-                <time dateTime={r.date}>{r.date.slice(0, 10)}</time>
-                {url ? (
-                  <a className="link mono" href={url} rel="noopener noreferrer" target="_blank">
-                    {shortHash(r.hash)}
-                  </a>
-                ) : (
-                  <span className="mono">{shortHash(r.hash)}</span>
-                )}
-              </li>
-            );
-          })}
+          {/* One transaction may have a row for each claim it shows, so the claim is part of what tells two rows apart. */}
+          {shown.map((r) => (
+            <li key={`${r.hash}-${r.event}-${r.claim ?? ""}-${r.who}-${r.amount}`} data-kind="mainnet">
+              <span className="proof-event">{r.event}</span>
+              <span className="amount">{r.amount === "—" ? "" : `${r.amount} QUSDC`}</span>
+              <span className="address">{shortAddress(r.who)}</span>
+              <time dateTime={r.date}>{r.date.slice(0, 10)}</time>
+              <TxLink hash={r.hash} url={explorerTxUrl(r.hash, MAINNET)} />
+            </li>
+          ))}
         </ul>
       ) : (
         <p className="proof-empty" data-testid="proof-empty">

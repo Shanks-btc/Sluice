@@ -1,7 +1,11 @@
-// The footer: the same structure as the rest of the family (a brand column, three link columns, a line of small print), with
-// Sluice's own links. The GitHub link appears only when the deployer has set the repository address.
+// The footer: the brand and what the project is, four link columns, the contracts this site is set to, and a line of small print. The GitHub
+// link appears only when the deployer has set the repository address.
 import Link from "next/link";
+import { explorerAddressUrl } from "../lib/networks";
+import type { NetworkInfo } from "../lib/networks";
 import { Wordmark } from "./brand";
+import { AddressChip } from "./ui/address-chip";
+import { ButtonLink } from "./ui/button";
 
 type FooterLink = readonly [href: string, label: string];
 
@@ -16,36 +20,39 @@ const COLUMNS: ReadonlyArray<{ heading: string; links: readonly FooterLink[] }> 
     ],
   },
   {
-    heading: "Read",
+    heading: "Docs",
     links: [
+      ["/docs", "All documents"],
       ["/docs/spec", "The spec"],
-      ["/docs/risks", "Risks"],
+      ["/docs/connect-a-client", "Connect an MCP client"],
       ["/docs/gas", "Gas and cost"],
-      ["/evidence", "Evidence"],
+      ["/docs/decisions", "Decisions"],
     ],
   },
   {
-    heading: "Trust",
+    heading: "Proof",
+    links: [
+      ["/evidence", "Evidence"],
+      ["/status", "Status"],
+      ["/docs/risks", "Risks"],
+    ],
+  },
+  {
+    heading: "Legal",
     links: [
       ["/security", "Security and limits"],
-      ["/status", "Status"],
       ["/terms", "Terms"],
       ["/privacy", "Privacy"],
     ],
   },
-  {
-    heading: "Project",
-    links: [
-      ["/docs", "All documents"],
-      ["/docs/decisions", "Decisions"],
-      ["/docs/connect-a-client", "Connect an MCP client"],
-    ],
-  },
 ];
 
+export type FooterContracts = { router: string | null; vault: string | null; network: NetworkInfo };
+
 /** `deployed` is whether the evidence file holds a mainnet `Deployed` row: the footer's line about the chain follows it. */
-export function Footer({ repoUrl, deployed }: { repoUrl: string | null; deployed: boolean }) {
+export function Footer({ repoUrl, deployed, contracts }: { repoUrl: string | null; deployed: boolean; contracts?: FooterContracts }) {
   const year = new Date().getUTCFullYear();
+  const listed = contracts ? ([["Router", contracts.router], ["Vault", contracts.vault]] as const).filter((c): c is readonly ["Router" | "Vault", string] => c[1] !== null) : [];
   return (
     <footer className="footer">
       <div className="wrap">
@@ -58,9 +65,14 @@ export function Footer({ repoUrl, deployed }: { repoUrl: string | null; deployed
               Payment middleware for MCP tools, on QIE, in QUSDC.{" "}
               {deployed ? "The contracts are on QIE mainnet: the evidence page lists what is recorded there." : "Not deployed to a QIE network yet."}
             </p>
-            <Link className="btn btn-sm btn-footer" href="/demo">
+            <ButtonLink href="/demo" variant="dark" size="sm" className="btn-footer">
               Try the demo
-            </Link>
+            </ButtonLink>
+            {repoUrl ? (
+              <a className="fgit" href={repoUrl} rel="noopener noreferrer" target="_blank">
+                GitHub
+              </a>
+            ) : null}
           </div>
           <div className="fcols">
             {COLUMNS.map((c) => (
@@ -71,17 +83,26 @@ export function Footer({ repoUrl, deployed }: { repoUrl: string | null; deployed
                     {label}
                   </Link>
                 ))}
-                {c.heading === "Project" && repoUrl ? (
-                  <a href={repoUrl} rel="noopener noreferrer" target="_blank">
-                    GitHub
-                  </a>
-                ) : null}
               </nav>
             ))}
           </div>
         </div>
+        {contracts && listed.length > 0 ? (
+          <div className="fcontracts" data-testid="footer-contracts">
+            <span className="fcontracts-title">
+              Contracts on {contracts.network.label}, chain {contracts.network.chainId}
+            </span>
+            {listed.map(([name, address]) => (
+              <span key={name} className="fcontract">
+                <span>{name}</span>
+                <AddressChip address={address} url={explorerAddressUrl(address, contracts.network)} label={`${name.toLowerCase()} address`} />
+              </span>
+            ))}
+          </div>
+        ) : null}
         <div className="fbot">
           <span>© {year} Sluice. MIT licence.</span>
+          <span>Built for QIE Hackathon 3.0.</span>
           <span>Code written and tested by Claude Code, Anthropic&apos;s coding agent.</span>
           <span>An independent scheme, not an official x402 one.</span>
         </div>

@@ -39,7 +39,9 @@ export function buildCsp({ nonce, dev = false, path, extraConnect = [] }: CspInp
   const directives: Array<[string, string[]]> = [
     ["default-src", ["'self'"]],
     ["script-src", ["'self'", `'nonce-${nonce}'`, ...(dev ? ["'unsafe-eval'"] : [])]],
-    ["style-src", ["'self'", `'nonce-${nonce}'`, ...(dev ? ["'unsafe-inline'"] : [])]],
+    // Development: the bundler writes style elements that carry no nonce, and a browser ignores 'unsafe-inline' beside a nonce, so the
+    // nonce is left out there. A production build serves its styles as files and keeps the strict list.
+    ["style-src", ["'self'", ...(dev ? ["'unsafe-inline'"] : [`'nonce-${nonce}'`])]],
     ["img-src", ["'self'"]],
     ["font-src", ["'self'"]],
     ["connect-src", [...new Set(connect)]],

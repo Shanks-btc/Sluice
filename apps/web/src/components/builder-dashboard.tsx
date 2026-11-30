@@ -5,23 +5,27 @@ import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { FlowSession, planExit } from "../lib/flows";
 import { formatUsdc, isAddress, parseAmountInput, shortAddress, shortHash } from "../lib/format";
-import { explorerTxUrl } from "../lib/networks";
+import { explorerAddressUrl, explorerTxUrl } from "../lib/networks";
 import { readBuilder } from "../lib/reads";
 import type { BuilderView } from "../lib/reads";
 import { BuilderTools } from "./builder-tools";
 import { FlowDialog } from "./flow-dialog";
 import { useConfig, useReader, useWallet } from "./providers";
+import { AddressChip } from "./ui/address-chip";
+import { EmptyState } from "./ui/empty-state";
+import { Skeleton } from "./ui/skeleton";
+import { StatTile } from "./ui/stat-tile";
+import { TxLink } from "./ui/tx-link";
 import { useFlowDeps } from "./use-flow";
 import { WalletBar } from "./wallet-bar";
 
 export function NotConfigured({ what }: { what: string }) {
   return (
-    <div className="empty" data-testid="not-configured">
-      <h3>Contracts not configured</h3>
+    <EmptyState title="Contracts not configured" icon="plug" testid="not-configured" level={2}>
       <p>
         This site has no router and vault address set, so {what} has nothing to read. The deployer sets <code>NEXT_PUBLIC_ROUTER_ADDRESS</code> and <code>NEXT_PUBLIC_VAULT_ADDRESS</code>. The addresses of a deployed router are listed on the evidence page, if there are any.
       </p>
-    </div>
+    </EmptyState>
   );
 }
 
@@ -108,39 +112,26 @@ export function BuilderDashboard() {
             </div>
           </form>
 
-          {loading && !view ? <p className="muted">Reading the router…</p> : null}
+          {loading && !view ? <Skeleton text="Reading the router…" /> : null}
           {readError ? <p className="banner banner-error" role="alert">{readError}</p> : null}
 
           {view ? (
             <>
               <div className="stats" data-testid="builder-stats">
-                <div className="card card-solid stat">
-                  <span className="stat-label">Claimable earnings</span>
-                  <span className="stat-value" data-testid="earnings">{formatUsdc(view.earnings)}</span>
-                  <span className="stat-note">QUSDC, settled and waiting in the router</span>
-                </div>
-                <div className="card card-solid stat">
-                  <span className="stat-label">Fee in effect</span>
-                  <span className="stat-value" data-testid="fee">{(view.feeBps / 100).toFixed(2)}%</span>
-                  <span className="stat-note">Taken from the builder&apos;s side. The contract caps it at 2.00%.</span>
-                </div>
-                <div className="card card-solid stat">
-                  <span className="stat-label">Fee recipient</span>
-                  <span className="stat-value stat-small address">{shortAddress(view.feeRecipient)}</span>
-                  <span className="stat-note">Credited the fee on each settlement</span>
-                </div>
+                <StatTile label="Claimable earnings" value={formatUsdc(view.earnings)} testid="earnings" note="QUSDC, settled and waiting in the router" />
+                <StatTile label="Fee in effect" value={`${(view.feeBps / 100).toFixed(2)}%`} testid="fee" note="Taken from the builder's side. The contract caps it at 2.00%." />
+                <StatTile label="Fee recipient" value={<AddressChip address={view.feeRecipient} url={explorerAddressUrl(view.feeRecipient, config.network)} label="fee recipient" />} small note="Credited the fee on each settlement" />
               </div>
 
               <section className="stack" aria-labelledby="recent-title">
                 <h2 id="recent-title" className="h-section">Recent settlements</h2>
                 {view.settlements.length === 0 ? (
-                  <div className="empty" data-testid="no-settlements">
-                    <h3>No settlements found</h3>
+                  <EmptyState title="No settlements found" icon="clock" testid="no-settlements">
                     <p>
                       Nothing was settled to this address in the blocks read ({view.scan.fromBlock.toLocaleString("en-US")} to {view.scan.toBlock.toLocaleString("en-US")}).
                       {view.scan.reachedStart ? "" : " That is the latest stretch of the chain, not its whole history."}
                     </p>
-                  </div>
+                  </EmptyState>
                 ) : (
                   <>
                     <div className="table-wrap">
@@ -165,12 +156,8 @@ export function BuilderDashboard() {
                                 <td data-label="Tool id" className="mono">{shortHash(s.toolId)}</td>
                                 <td data-label="Amount" className="right amount">{formatUsdc(s.amount)}</td>
                                 <td data-label="Fee" className="right amount">{formatUsdc(s.fee)}</td>
-                                <td data-label="Transaction" className="mono">
-                                  {url ? (
-                                    <a className="link" href={url} rel="noopener noreferrer" target="_blank">{shortHash(s.txHash)}</a>
-                                  ) : (
-                                    shortHash(s.txHash)
-                                  )}
+                                <td data-label="Transaction">
+                                  <TxLink hash={s.txHash} url={url} />
                                 </td>
                               </tr>
                             );
@@ -218,7 +205,7 @@ export function BuilderDashboard() {
           ) : null}
         </>
       ) : null}
-      {readerState.status === "ready" && reader ? <BuilderTools reader={reader} account={wallet.status === "connected" && wallet.network === "ok" ? wallet.account : null} deps={deps} viewing={isAddress(lookup) ? lookup : null} /> : null}
+      {readerState.status === "ready" && reader ? <BuilderTools reader={reader} account={wallet.status === "connected" && wallet.network === "ok" ? wallet.account : null} deps={deps} viewing={isAddress(lookup) ? lookup : null} settlements={view && view.account.toLowerCase() === lookup.toLowerCase() ? view.settlements : null} /> : null}
       <FlowDialog
         session={session}
         onClose={() => {

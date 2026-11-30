@@ -14,8 +14,14 @@ import { FlowDialog } from "./flow-dialog";
 import { HistoryPanel } from "./history-panel";
 import { NotConfigured } from "./builder-dashboard";
 import { useConfig, useReader, useWallet } from "./providers";
+import { AddressChip } from "./ui/address-chip";
+import { EmptyState } from "./ui/empty-state";
+import { ProgressBar } from "./ui/progress-bar";
+import { Skeleton } from "./ui/skeleton";
+import { StatTile } from "./ui/stat-tile";
 import { useFlowDeps } from "./use-flow";
 import { WalletBar } from "./wallet-bar";
+import { explorerAddressUrl } from "../lib/networks";
 
 const DAY = 86_400;
 
@@ -122,35 +128,63 @@ export function PayerDashboard() {
       {readerState.status === "error" ? <p className="banner banner-error" role="alert" data-testid="reader-error">{readerState.message}.</p> : null}
 
       {readerState.status === "ready" && !account ? (
-        <div className="empty" data-testid="connect-prompt">
-          <h3>Connect your wallet</h3>
+        <EmptyState title="Connect your wallet" icon="wallet" testid="connect-prompt" level={2}>
           <p>The balances, the agent keys and the actions on this page belong to one wallet. Connect it on {config.network.label} to see them.</p>
-        </div>
+        </EmptyState>
       ) : null}
 
       {readerState.status === "ready" && account ? (
         <>
           {readError ? <p className="banner banner-error" role="alert">{readError}</p> : null}
-          {loading && !view ? <p className="muted">Reading the router and vault…</p> : null}
+          {loading && !view ? <Skeleton text="Reading the router and vault…" /> : null}
           {view ? (
             <div className="stats" data-testid="payer-stats">
-              <div className="card card-solid stat">
-                <span className="stat-label">QUSDC in your wallet</span>
-                <span className="stat-value" data-testid="wallet-qusdc">{formatUsdc(view.qusdcBalance)}</span>
-                <span className="stat-note">Not yet deposited</span>
-              </div>
-              <div className="card card-solid stat">
-                <span className="stat-label">Prepaid in the router</span>
-                <span className="stat-value" data-testid="prepaid">{formatUsdc(view.prepaid)}</span>
-                <span className="stat-note">Yours until a signed call spends it</span>
-              </div>
-              <div className="card card-solid stat">
-                <span className="stat-label">QIE for gas</span>
-                <span className="stat-value" data-testid="qie">{formatQie(view.qieBalance, 4)}</span>
-                <span className="stat-note">{view.qieBalance === 0n ? "None: a facilitator can send your transactions" : "Pays the network fee"}</span>
-              </div>
+              <StatTile label="QUSDC in your wallet" value={formatUsdc(view.qusdcBalance)} testid="wallet-qusdc" note="Not yet deposited" />
+              <StatTile label="Prepaid in the router" value={formatUsdc(view.prepaid)} testid="prepaid" note="Yours until a signed call spends it" />
+              <StatTile label="QIE for gas" value={formatQie(view.qieBalance, 4)} testid="qie" note={view.qieBalance === 0n ? "None: a facilitator can send your transactions" : "Pays the network fee"} />
             </div>
           ) : null}
+
+          <div className="two-columns">
+            <section className="card card-solid stack" aria-labelledby="deposit-title">
+              <h2 id="deposit-title" className="h-card">Deposit</h2>
+              <p className="muted">
+                QUSDC has no permit function, so a deposit is two steps: approve exactly the amount, then deposit it. If your wallet holds QUSDC and no QIE, a facilitator can send both and top up exactly the gas they need (the review shows how).
+              </p>
+              <form className="stack" onSubmit={(e) => void onDeposit(e)} noValidate>
+                <div className={errors.deposit ? "field field-error" : "field"}>
+                  <label htmlFor="deposit-amount">Amount (QUSDC)</label>
+                  <input id="deposit-amount" value={deposit} onChange={(e) => setDeposit(e.target.value)} inputMode="decimal" placeholder="0.000000" autoComplete="off" />
+                </div>
+                {errors.deposit ? <p className="field-error-text" role="alert" data-testid="deposit-error">{errors.deposit}</p> : null}
+                <div className="row">
+                  <button type="submit" className="btn btn-dark" disabled={!deps} data-testid="deposit-review">Review deposit</button>
+                </div>
+              </form>
+            </section>
+
+            <section className="card card-solid stack" aria-labelledby="refund-title">
+              <h2 id="refund-title" className="h-card">Refund unspent balance</h2>
+              <p className="muted">Takes prepaid QUSDC back out of the router. There is no delay and no one to ask.</p>
+              <form className="stack" onSubmit={(e) => void onRefund(e)} noValidate>
+                <div className="field-row">
+                  <div className={errors.refund ? "field field-error" : "field"}>
+                    <label htmlFor="refund-amount">Amount (QUSDC)</label>
+                    <input id="refund-amount" value={refund} onChange={(e) => setRefund(e.target.value)} inputMode="decimal" placeholder="0.000000" autoComplete="off" />
+                    {view ? <span className="hint">Up to {formatUsdc(view.prepaid)}.</span> : null}
+                  </div>
+                  <div className="field">
+                    <label htmlFor="refund-to">Recipient</label>
+                    <input id="refund-to" value={refundTo} onChange={(e) => setRefundTo(e.target.value.trim())} placeholder="0x…" autoComplete="off" spellCheck={false} />
+                  </div>
+                </div>
+                {errors.refund ? <p className="field-error-text" role="alert" data-testid="refund-error">{errors.refund}</p> : null}
+                <div className="row">
+                  <button type="submit" className="btn btn-dark" disabled={!deps || !view || view.prepaid === 0n} data-testid="refund-review">Review refund</button>
+                </div>
+              </form>
+            </section>
+          </div>
 
           <section className="card card-solid stack" aria-labelledby="facilitator-title">
             <h2 id="facilitator-title" className="h-card">Facilitator</h2>
@@ -164,54 +198,28 @@ export function PayerDashboard() {
             </div>
           </section>
 
-          <section className="card card-solid stack" aria-labelledby="deposit-title">
-            <h2 id="deposit-title" className="h-card">Deposit</h2>
-            <p className="muted">
-              QUSDC has no permit function, so a deposit is two steps: approve exactly the amount, then deposit it. If your wallet holds QUSDC and no QIE, a facilitator can send both and top up exactly the gas they need (the review shows how).
-            </p>
-            <form className="stack" onSubmit={(e) => void onDeposit(e)} noValidate>
-              <div className={errors.deposit ? "field field-error" : "field"}>
-                <label htmlFor="deposit-amount">Amount (QUSDC)</label>
-                <input id="deposit-amount" value={deposit} onChange={(e) => setDeposit(e.target.value)} inputMode="decimal" placeholder="0.000000" autoComplete="off" />
-              </div>
-              {errors.deposit ? <p className="field-error-text" role="alert" data-testid="deposit-error">{errors.deposit}</p> : null}
-              <div className="row">
-                <button type="submit" className="btn btn-dark" disabled={!deps} data-testid="deposit-review">Review deposit</button>
-              </div>
-            </form>
-          </section>
-
-          <section className="card card-solid stack" aria-labelledby="refund-title">
-            <h2 id="refund-title" className="h-card">Refund unspent balance</h2>
-            <p className="muted">Takes prepaid QUSDC back out of the router. There is no delay and no one to ask.</p>
-            <form className="stack" onSubmit={(e) => void onRefund(e)} noValidate>
-              <div className="field-row">
-                <div className={errors.refund ? "field field-error" : "field"}>
-                  <label htmlFor="refund-amount">Amount (QUSDC)</label>
-                  <input id="refund-amount" value={refund} onChange={(e) => setRefund(e.target.value)} inputMode="decimal" placeholder="0.000000" autoComplete="off" />
-                  {view ? <span className="hint">Up to {formatUsdc(view.prepaid)}.</span> : null}
-                </div>
-                <div className="field">
-                  <label htmlFor="refund-to">Recipient</label>
-                  <input id="refund-to" value={refundTo} onChange={(e) => setRefundTo(e.target.value.trim())} placeholder="0x…" autoComplete="off" spellCheck={false} />
-                </div>
-              </div>
-              {errors.refund ? <p className="field-error-text" role="alert" data-testid="refund-error">{errors.refund}</p> : null}
-              <div className="row">
-                <button type="submit" className="btn btn-dark" disabled={!deps || !view || view.prepaid === 0n} data-testid="refund-review">Review refund</button>
-              </div>
-            </form>
-          </section>
-
           <section className="stack" aria-labelledby="sessions-title">
             <h2 id="sessions-title" className="h-section">Agent keys</h2>
             <p className="muted">
               Each key can spend only inside the limits you set, which the vault enforces on chain. The keys themselves are made by the proxy or the wallet MCP on your machine; this page only ever sees their public addresses.
             </p>
             {view && view.sessions.length === 0 ? (
-              <div className="empty" data-testid="no-sessions">
-                <h3>No agent keys authorised</h3>
+              <EmptyState title="No agent keys authorised" icon="key" testid="no-sessions">
                 <p>Authorise one below, or look up an address you already authorised. The latest {view.scan.toBlock - view.scan.fromBlock + 1} blocks were searched.</p>
+              </EmptyState>
+            ) : null}
+            {view && view.sessions.length > 0 ? (
+              <div className="meters" data-testid="session-meters">
+                {view.sessions.map((s) => (
+                  <div key={s.agent} className="card card-solid card-sm">
+                    <ProgressBar
+                      label={`Spent by ${shortAddress(s.agent)}`}
+                      value={Number(s.spent)}
+                      max={Number(s.budget)}
+                      text={`${formatUsdc(s.spent)} of ${formatUsdc(s.budget)} QUSDC`}
+                    />
+                  </div>
+                ))}
               </div>
             ) : null}
             {view && view.sessions.length > 0 ? (
@@ -232,7 +240,7 @@ export function PayerDashboard() {
                   <tbody>
                     {view.sessions.map((s) => (
                       <tr key={s.agent}>
-                        <td data-label="Agent key" className="address">{shortAddress(s.agent)}</td>
+                        <td data-label="Agent key"><AddressChip address={s.agent} url={explorerAddressUrl(s.agent, config.network)} label="agent key address" /></td>
                         <td data-label="State"><span className={s.status === "active" ? "tag tag-success" : "tag tag-warn"}>{s.status}</span></td>
                         <td data-label="Budget" className="right amount">{formatUsdc(s.budget)}</td>
                         <td data-label="Spent" className="right amount">{formatUsdc(s.spent)}</td>

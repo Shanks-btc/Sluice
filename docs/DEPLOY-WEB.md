@@ -14,7 +14,7 @@ This guide is for the founder to follow. Nothing in this repository deploys the 
 | Root Directory | `apps/web` | The app lives there. |
 | Include source files outside of the Root Directory in the Build Step | Enabled | The build reads `docs/`, `DECISIONS.md`, `packages/`, `examples/` and `src/` from the repository root, so the site renders the repository's own files. |
 | Install Command | `pnpm install --frozen-lockfile` | pnpm 11 finds the workspace at the repository root and installs it. |
-| Build Command | `pnpm run build` | Runs `apps/web`'s build: it writes `src/generated/content.json` from the repository's documents, copies the fonts, and runs `next build --webpack`. |
+| Build Command | `pnpm run build` | Runs `apps/web`'s build: it writes `src/generated/content.json` from the repository's documents, and runs `next build --webpack`. |
 | Output Directory | the default (`.next`) | Leave it empty. |
 | Node.js version | 24.x | The version the suite was run on. The repository says Node 20 or later. |
 

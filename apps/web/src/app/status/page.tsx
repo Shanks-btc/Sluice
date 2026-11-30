@@ -19,7 +19,7 @@ export default async function StatusPage() {
           Read from the facilitator, the tool server and QIE&apos;s nodes when you open the page. It shows what they report, including when the kill switch is on or the relayer is running low on QIE. The same readings are at <a className="link" href="/api/status">/api/status</a>.
         </p>
       </PageHead>
-      <div className="wrap stack gap-xl">
+      <div className="wrap stack gap-xl page-body">
         <StatusView status={status} />
       </div>
     </>

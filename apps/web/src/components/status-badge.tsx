@@ -16,8 +16,8 @@ export function StatusGrid({ rows }: { rows: readonly EvidenceKey[] }) {
   return (
     <ul className="status-grid">
       {COMPONENTS.map((c) => (
-        <li key={c.id} className="card card-solid card-sm status-item" data-component={c.id}>
-          <div className="row status-head">
+        <li key={c.id} className="card card-solid status-item" data-component={c.id}>
+          <div className="status-head">
             <h3>{c.name}</h3>
             <StatusBadge component={c} rows={rows} />
           </div>

@@ -1,7 +1,9 @@
 "use client";
 // Connect, and the state of the connection: which account, which network, and what to do when the wallet is on the wrong one.
-import { shortAddress } from "../lib/format";
+import { explorerAddressUrl } from "../lib/networks";
 import { useConfig, useWallet } from "./providers";
+import { AddressChip } from "./ui/address-chip";
+import { Icon } from "./ui/icons";
 
 export function NetworkBadge() {
   const { network } = useConfig();
@@ -19,12 +21,11 @@ export function WalletBar() {
   return (
     <div className="wallet-bar card card-solid card-sm" data-testid="wallet-bar">
       <div className="row wallet-line">
+        <span className="wallet-icon" aria-hidden="true">
+          <Icon name="wallet" />
+        </span>
         <NetworkBadge />
-        {wallet.status === "connected" && wallet.account ? (
-          <span className="address" data-testid="account">
-            {shortAddress(wallet.account)}
-          </span>
-        ) : null}
+        {wallet.status === "connected" && wallet.account ? <AddressChip address={wallet.account} url={explorerAddressUrl(wallet.account, config.network)} label="account address" testid="account" /> : null}
         <span className="spacer" />
         {wallet.status === "unavailable" ? (
           <p className="muted" data-testid="no-wallet">
@@ -46,7 +47,7 @@ export function WalletBar() {
           <button type="button" className="btn btn-soft btn-sm" onClick={() => void wallet.switchNetwork()} data-testid="switch-network">
             Switch to {config.network.label}
           </button>
-          <p className="muted">If your wallet does not know the network, it will ask to add it with QIE&apos;s published settings.</p>
+          <p>If your wallet does not know the network, it will ask to add it with QIE&apos;s published settings.</p>
         </div>
       ) : null}
       {wallet.error ? (

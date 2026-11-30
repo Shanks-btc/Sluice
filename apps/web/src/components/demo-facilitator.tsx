@@ -3,12 +3,14 @@
 // payment is made from this panel. The network is chosen by the person, starts on "Local" and never on mainnet, and is named on
 // the panel wherever it matters.
 import { useState } from "react";
+import type { KeyboardEvent } from "react";
 import { getHealth, getStatus, targetWarning, validateFacilitatorUrl } from "../lib/facilitator";
 import type { HealthView, StatusView } from "../lib/facilitator";
 import { formatQie, shortAddress } from "../lib/format";
 import { NETWORKS } from "../lib/networks";
 import type { NetworkId } from "../lib/networks";
 import { useConfig } from "./providers";
+import { ProgressBar } from "./ui/progress-bar";
 
 const ORDER: NetworkId[] = ["local", "testnet", "mainnet"];
 
@@ -27,6 +29,16 @@ export function FacilitatorPanel() {
   const network = NETWORKS[target];
   const warning = check.ok ? targetWarning(target, check.url) : undefined;
   const chainNote = health?.chainId !== undefined && health.chainId !== network.chainId ? `The facilitator reports chain ${health.chainId}, not ${network.chainId}.` : undefined;
+
+  /** A radio group has one tab stop: the arrows move the choice, and the focus with it. */
+  const onRadioKey = (e: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? ORDER.length - 1 : 0;
+    if (step === 0) return;
+    e.preventDefault();
+    const next = ORDER[(index + step) % ORDER.length]!;
+    setTarget(next);
+    e.currentTarget.parentElement?.querySelector<HTMLButtonElement>(`[data-testid="target-${next}"]`)?.focus();
+  };
 
   const readHealth = async () => {
     if (!check.ok) return setProblem(check.reason);
@@ -56,8 +68,8 @@ export function FacilitatorPanel() {
       <fieldset className="stack networks">
         <legend className="label">Network you are checking</legend>
         <div className="seg" role="radiogroup" aria-label="Network">
-          {ORDER.map((id) => (
-            <button key={id} type="button" role="radio" aria-checked={target === id} onClick={() => setTarget(id)} data-testid={`target-${id}`}>
+          {ORDER.map((id, index) => (
+            <button key={id} type="button" role="radio" aria-checked={target === id} tabIndex={target === id ? 0 : -1} onClick={() => setTarget(id)} onKeyDown={(e) => onRadioKey(e, index)} data-testid={`target-${id}`}>
               {NETWORKS[id].label}
               {id !== "local" ? ` (${NETWORKS[id].chainId})` : ""}
             </button>
@@ -84,6 +96,16 @@ export function FacilitatorPanel() {
       </div>
       {problem ? <p className="banner banner-error" role="alert" data-testid="fac-problem">{problem}</p> : null}
       {chainNote ? <p className="banner banner-error" role="alert">{chainNote}</p> : null}
+      {health?.budgetWei && health.spentWei && BigInt(health.budgetWei) > 0n ? (
+        <ProgressBar
+          label="Relayer's gas budget today"
+          // The two figures are in wei; their share is all the bar needs.
+          value={Number((BigInt(health.spentWei) * 10_000n) / BigInt(health.budgetWei))}
+          max={10_000}
+          text={`${formatQie(BigInt(health.spentWei))} of ${formatQie(BigInt(health.budgetWei))} QIE spent`}
+          testid="fac-budget"
+        />
+      ) : null}
       {health ? (
         <dl className="kv" data-testid="fac-result">
           <div><dt>Chain</dt><dd>{health.chainId ?? "not reported"}</dd></div>

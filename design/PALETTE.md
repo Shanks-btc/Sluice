@@ -105,6 +105,8 @@ The fonts, the type scale, the spacing, the radii, the layout, the footer's stru
 
 ## What was taken from the family
 
+The interface was redrawn on 2026-11-30 with the same colours. The fonts are now Outfit, Inter and IBM Plex Mono, and the scales are in `apps/web/src/design/tokens.css`, which also holds a few tints made from the colours above with `color-mix`, for decoration with no text on it. What follows describes the design before that.
+
 The fonts (Inter Tight, IBM Plex Mono, Instrument Serif), the type scale, the 4px spacing scale, the radii (pill, 14, 20, 28, 36), the pill buttons, the floating pill navigation and the footer's structure were read from the founder's Veylo project (read-only) and written again here from scratch. No Veylo colour is used.
 
 The brand marks in `apps/web/public/brand/` and `apps/web/src/app/icon.svg` carry the ink, the gradient start, the sky and the accent as literals, because an image file cannot read a stylesheet. `apps/web/scripts/og.mjs` reads the colours for the link-preview image from the tokens file.

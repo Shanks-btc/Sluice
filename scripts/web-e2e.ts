@@ -1126,7 +1126,7 @@ async function main(): Promise<void> {
       const before = await stack.router.earnings(stack.builder.address);
       const { context, page } = await connectedPayer("/builder");
       await visible(page, "tools-table");
-      assert.equal(await page.locator('[data-testid="tools-table"] tbody tr').count(), 3);
+      assert.equal(await page.locator('[data-testid="tools-table"] [data-testid="tool-card"]').count(), 3);
       assert.match(await text(page, "tools-table"), /token_risk_check/);
       assert.match(await text(page, "tools-table"), /0\.01/);
       assert.match(await text(page, "tools-payee"), new RegExp(`Paid to ${stack.builder.address.slice(0, 6)}…${stack.builder.address.slice(-4)}`, "i"));

@@ -5,9 +5,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { CSV_HEADER, attachTimestamps, csvFilename, paginate, readHistory, rowLink, toCsv } from "../lib/history";
 import type { HistoryRow, HistoryScan } from "../lib/history";
-import { formatUsdc, formatUtc, shortAddress, shortHash } from "../lib/format";
+import { formatUsdc, formatUtc, shortAddress } from "../lib/format";
 import type { ChainReader } from "../lib/reads";
 import { useConfig } from "./providers";
+import { EmptyState } from "./ui/empty-state";
+import { Skeleton } from "./ui/skeleton";
+import { TxLink } from "./ui/tx-link";
 
 export const HISTORY_PAGE_SIZE = 10;
 
@@ -63,10 +66,9 @@ export function HistoryPanel({ reader, account, refreshKey = 0 }: { reader: Chai
         Read from the router&apos;s and the vault&apos;s own events for this wallet. It lists deposits, payments for tool calls, what you earned as a builder, refunds, withdrawals, and agent keys authorised or revoked.
       </p>
       {error ? <p className="banner banner-error" role="alert" data-testid="history-error">{error}</p> : null}
-      {loading && rows.length === 0 ? <p className="muted" data-testid="history-loading">Reading the chain&apos;s events…</p> : null}
+      {loading && rows.length === 0 ? <Skeleton text="Reading the chain's events…" testid="history-loading" /> : null}
       {!loading && !error && rows.length === 0 && scan ? (
-        <div className="empty" data-testid="history-empty">
-          <h3>No activity found</h3>
+        <EmptyState title="No activity found" icon="clock" testid="history-empty">
           <p>
             Nothing was found for this wallet in blocks {scan.fromBlock.toLocaleString("en-US")} to {scan.toBlock.toLocaleString("en-US")}.
             {scan.reachedStart ? " That reaches the router's first block, so there is none." : " That is the latest stretch of the chain, not its whole history."}
@@ -74,7 +76,7 @@ export function HistoryPanel({ reader, account, refreshKey = 0 }: { reader: Chai
           {!scan.reachedStart ? (
             <button type="button" className="btn btn-soft btn-sm" onClick={() => void load(true, scan.cursor)} data-testid="history-older">Look further back</button>
           ) : null}
-        </div>
+        </EmptyState>
       ) : null}
       {rows.length > 0 ? (
         <>
@@ -95,11 +97,11 @@ export function HistoryPanel({ reader, account, refreshKey = 0 }: { reader: Chai
                   return (
                     <tr key={r.key} data-testid="history-row" data-kind={r.kind}>
                       <td data-label="Time" className="mono">{r.timestamp ? formatUtc(r.timestamp) : `block ${r.blockNumber.toLocaleString("en-US")}`}</td>
-                      <td data-label="What">{r.label}<br /><span className="muted">{r.detail}</span></td>
+                      <td data-label="What"><span>{r.label}<br /><span className="muted">{r.detail}</span></span></td>
                       <td data-label="QUSDC" className="right amount">{r.amount === undefined ? "" : formatUsdc(r.amount)}</td>
                       <td data-label="With" className="address">{r.counterparty ? shortAddress(r.counterparty) : ""}</td>
-                      <td data-label="Transaction" className="mono">
-                        {url ? <a className="link" href={url} rel="noopener noreferrer" target="_blank">{shortHash(r.txHash)}</a> : shortHash(r.txHash)}
+                      <td data-label="Transaction">
+                        <TxLink hash={r.txHash} url={url} />
                       </td>
                     </tr>
                   );
