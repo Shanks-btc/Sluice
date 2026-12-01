@@ -94,7 +94,7 @@ describe("Web honesty: the claims scan", () => {
       "No audit has been done. No outside security review has been done.",
       "A fee capped in code: 2% (200 basis points).",
       "Tested on a fork",
-      "Coming soon",
+      "Not yet live",
       "The deposit is 12.5 QUSDC.",
       "Written and tested by Claude Code, Anthropic's coding agent.",
     ];

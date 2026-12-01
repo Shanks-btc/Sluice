@@ -11,9 +11,9 @@ import { Wordmark } from "./brand";
 import { ButtonLink } from "./ui/button";
 import { Icon } from "./ui/icons";
 
-/** Five links. The wallet page is reached from the demo and the status page from the evidence page, and both from the footer. */
+/** The five primary pages. The wallet and status pages are reached from the demo, the evidence page and the footer. */
 export const NAV_LINKS = [
-  { href: "/#product", label: "Product" },
+  { href: "/", label: "Product" },
   { href: "/demo", label: "Demo" },
   { href: "/builder", label: "Builders" },
   { href: "/docs", label: "Docs" },
@@ -49,7 +49,7 @@ export function ThemeToggle() {
 export function Nav({ status }: { status?: ReactNode }) {
   const pathname = usePathname();
   const menu = useRef<HTMLDetailsElement>(null);
-  const current = (href: string) => (pathname === href || pathname.startsWith(`${href}/`) ? ("page" as const) : undefined);
+  const current = (href: string) => (pathname === href || (href !== "/" && pathname.startsWith(`${href}/`)) ? ("page" as const) : undefined);
 
   useEffect(() => {
     if (menu.current) menu.current.open = false;

@@ -260,7 +260,7 @@ If the two services run on Vercel, the addresses are their Vercel production add
 | `NEXT_PUBLIC_TOOLS_URL` | you fill in | the tool server's `https://` domain | The hosted tool server that the live demo and the builder's test call pay. It must list this site's origin in `SLUICE_TOOLS_CORS_ORIGINS`. |
 | `NEXT_PUBLIC_SITE_URL` | you fill in | where the site is served | So link previews carry an absolute address. You know it once the project has been deployed: see Part 3. |
 
-Optional: `NEXT_PUBLIC_GITHUB_URL` (the repository's address, for the footer and for links from the documents to files) and `NEXT_PUBLIC_RPC_URL` (left out, the app reads through QIE's public RPC for the chain). Server only, and optional: `SLUICE_RPC_URL` and `SLUICE_EXPLORER_URL`, which must be https.
+Optional: `NEXT_PUBLIC_GITHUB_URL` (the repository's address, for the footer and for links from the documents to files) and `NEXT_PUBLIC_RPC_URL` (left out, the app reads through QIE's public RPC for the chain). Server only, and optional: `SLUICE_RPC_URL` and `SLUICE_EXPLORER_URL`, which must be https. Leave `NEXT_PUBLIC_DEV_NETWORKS` unset on a published site: it is for development, and without it the demo's facilitator reader checks QIE mainnet alone.
 
 Set the two live addresses for **Production** only. Leave them out of **Preview** and **Development**: a preview deployment is served from its own address, which no service lists, so its live pages could not read the services anyway, and without the variables they say plainly that no facilitator or tool server is configured. Do not add a wildcard to the services to make previews work.
 

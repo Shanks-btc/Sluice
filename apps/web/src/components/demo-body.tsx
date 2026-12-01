@@ -1,5 +1,4 @@
 // The demo page's body, as a plain component so a test can render it: the real payment first and the sandbox second, then the read-only tools.
-import Link from "next/link";
 import { DemoTabs } from "./demo-tabs";
 import { FacilitatorPanel } from "./demo-facilitator";
 import { RefusalExamples, SimulationPlayer } from "./demo-simulation";
@@ -7,14 +6,19 @@ import { LiveDemo } from "./live-demo";
 import { PageHead } from "./page-head";
 import { WalletProvider } from "./providers";
 import { RiskPanel } from "./risk-panel";
+import { ButtonLink } from "./ui/button";
+import { Icon } from "./ui/icons";
 
 export function DemoBody() {
   return (
     <>
       <PageHead eyebrow="Demo" title="Pay for one real tool call">
         <p>Pay one call. Every step shows what your wallet will be asked to sign before it opens.</p>
-        <p>
-          <Link className="link" href="/wallet">Manage deposits and agent keys in Wallet</Link>
+        <p className="head-actions">
+          <ButtonLink href="/wallet" variant="soft">
+            <Icon name="wallet" size={20} />
+            Wallet and agent keys
+          </ButtonLink>
         </p>
       </PageHead>
       <div className="wrap stack gap-xl demo page-body">

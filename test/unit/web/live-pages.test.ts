@@ -15,6 +15,7 @@ import { PaidCallDialog } from "../../../apps/web/src/components/paid-call-dialo
 import { PaidCallPanel, SettlementLine } from "../../../apps/web/src/components/paid-call-panel";
 import { SecurityView } from "../../../apps/web/src/components/security-view";
 import { StatusView, ago } from "../../../apps/web/src/components/status-view";
+import { LOW_BALANCE_LABEL, onlyRelayerLow } from "../../../apps/web/src/lib/service-status";
 import { DemoBody } from "../../../apps/web/src/components/demo-body";
 import { LegalDoc } from "../../../apps/web/src/components/legal-doc";
 import { content } from "../../../apps/web/src/lib/content";
@@ -237,6 +238,24 @@ describe("Live pages: the status page", () => {
     expect(text).to.contain("the oldest 12 minutes ago");
   });
 
+  it("says a low relayer balance alone as what it is, keeps the problem listed, and says no more than that when something else is wrong", () => {
+    const f = base().facilitator as Extract<ServiceStatus["facilitator"], { reachable: true }>;
+    const low = { ...f, lowBalance: true, alerts: ["low_balance", "low_balance"] };
+    const problems = ["The relayer's QIE balance is low. Settlements stop when it runs out.", "The facilitator has 2 open alerts."];
+    const status = base({ overall: "degraded", problems, facilitator: low });
+    expect(onlyRelayerLow(status)).to.equal(true);
+    const text = textOf(h(StatusView, { status }));
+    expect(text).to.contain(LOW_BALANCE_LABEL).and.to.not.contain("Working with problems");
+    expect(text).to.contain("Settlements stop when it runs out.").and.to.contain("low_balance (2)");
+    expect(LOW_BALANCE_LABEL).to.equal("Relayer balance low. Top-up pending");
+    for (const other of [{ ...low, killSwitch: true }, { ...low, alerts: ["low_balance", "budget_exhausted"] }, { ...low, storeHealthy: false }, { ...low, lowBalance: false }]) {
+      const mixed = base({ overall: "degraded", problems, facilitator: other });
+      expect(onlyRelayerLow(mixed), JSON.stringify(other.alerts)).to.equal(false);
+      expect(textOf(h(StatusView, { status: mixed }))).to.contain("Working with problems").and.to.not.contain("Top-up pending");
+    }
+    expect(onlyRelayerLow(base({ overall: "degraded", problems, facilitator: low, tools: { configured: true, reachable: false, reason: "x" } }))).to.equal(false);
+  });
+
   it("shows a service that does not answer as not answering, never as fine, and a site with nothing set as having nothing to check", () => {
     const down = textOf(h(StatusView, { status: base({ overall: "down", problems: ["The facilitator is not answering. The address could not be reached from this browser."], facilitator: { configured: true, reachable: false, reason: "The address could not be reached from this browser." }, tools: { configured: true, reachable: false, reason: "x" } }) }));
     expect(down).to.contain("Not working");
@@ -320,11 +339,15 @@ describe("Live pages: terms, privacy and the navigation", () => {
   });
 
   it("has five navigation links, keeps Wallet and Status reachable from the footer and the pages, and calls the demo the demo", () => {
-    expect(NAV_LINKS.map((l) => [l.label, l.href])).to.deep.equal([["Product", "/#product"], ["Demo", "/demo"], ["Builders", "/builder"], ["Docs", "/docs"], ["Evidence", "/evidence"]]);
+    expect(NAV_LINKS.map((l) => [l.label, l.href])).to.deep.equal([["Product", "/"], ["Demo", "/demo"], ["Builders", "/builder"], ["Docs", "/docs"], ["Evidence", "/evidence"]]);
     const foot = html(h(Footer, { repoUrl: null }));
     for (const href of ["/security", "/status", "/wallet", "/terms", "/privacy", "/demo"]) expect(foot, href).to.contain(`href="${href}"`);
     expect(textOf(h(Footer, { repoUrl: null }))).to.not.contain("Simulated demo");
     expect(read("apps/web/src/components/demo-body.tsx")).to.contain('href="/wallet"');
-    expect(read("apps/web/src/app/evidence/page.tsx")).to.contain('href="/status"');
+    // The status page's content is a section of the evidence page, and the header's status light leads to it.
+    const evidence = read("apps/web/src/app/evidence/page.tsx");
+    expect(evidence).to.contain('id="status"').and.to.contain("<StatusSection");
+    expect(read("apps/web/src/app/status/page.tsx")).to.contain("<StatusSection");
+    expect(read("apps/web/src/components/network-status.tsx")).to.contain('href="/evidence#status"');
   });
 });

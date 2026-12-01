@@ -1,13 +1,13 @@
 // The proof strip: real transactions from docs/EVIDENCE.md, and nothing else presented as real.
 //
-//  - A mainnet row with a transaction hash is listed with a link to the QIE explorer.
-//  - A testnet row is listed and labelled as testnet, without a link (no testnet explorer was checked).
+//  - A mainnet row with a transaction hash is listed with a link to the QIE explorer, and a footnote says whose wallets they are.
+//  - Testnet rows are never listed here: when there are any, the strip says how many and where they are.
 //  - With no mainnet rows the strip says so. It may then show a sample from a local fork, labelled as one, with no links, because
 //    those transactions exist only on a machine that was switched off afterwards.
 import type { EvidenceRow } from "../../../../src/evidence";
 import { MAINNET, explorerTxUrl } from "../lib/networks";
 import { shortAddress, shortHash } from "../lib/format";
-import { countOwn, ownRowsPhrase, ownRowsSentence } from "../lib/own-rows";
+import { countOwn, ownFootnote } from "../lib/own-rows";
 import { TxLink } from "./ui/tx-link";
 
 export type ForkSample = {
@@ -20,11 +20,12 @@ export type ForkSample = {
 export const EMPTY_MAINNET = "No mainnet transactions recorded yet";
 export const FORK_LABEL = "Sample from a local fork — not mainnet";
 
-/** `own` is the founder list's addresses: beside the transactions it is said how many of them are the project's own. */
+/** `own` is the addresses of the project's own wallets, for the footnote under the rows. */
 export function ProofStrip({ rows, sample, limit = 6, own }: { rows: readonly EvidenceRow[]; sample?: ForkSample | null; limit?: number; own: readonly string[] }) {
   const mainnet = rows.filter((r) => r.network === "mainnet" && /^0x[0-9a-fA-F]{64}$/.test(r.hash));
-  const testnet = rows.filter((r) => r.network === "testnet" && /^0x[0-9a-fA-F]{64}$/.test(r.hash));
+  const others = rows.filter((r) => r.network === "testnet" && /^0x[0-9a-fA-F]{64}$/.test(r.hash)).length;
   const shown = mainnet.slice(-limit).reverse();
+  const footnote = ownFootnote(mainnet.length, countOwn(mainnet, own));
   return (
     <section className="proof card card-solid" aria-labelledby="proof-title" data-testid="proof-strip">
       <div className="proof-head">
@@ -49,19 +50,15 @@ export function ProofStrip({ rows, sample, limit = 6, own }: { rows: readonly Ev
           {EMPTY_MAINNET}. A row is added to <a className="link" href="/evidence">the evidence file</a> after a transaction has been read back from the chain.
         </p>
       )}
-      {mainnet.length > 0 ? (
-        <div className="muted proof-note" data-testid="proof-own">
-          {/* One sentence to a line. */}
-          {ownRowsSentence("mainnet", mainnet.length, countOwn(mainnet, own))
-            .split(/(?<=\.) /)
-            .map((sentence) => (
-              <p key={sentence}>{sentence}</p>
-            ))}
-        </div>
+      {footnote ? (
+        <p className="muted proof-note" data-testid="proof-own">
+          {footnote}
+        </p>
       ) : null}
-      {testnet.length > 0 ? (
+      {/* Said only when there is something to say: a count of none is never written. */}
+      {others > 0 ? (
         <p className="muted proof-note">
-          {testnet.length} testnet transaction{testnet.length === 1 ? "" : "s"}{ownRowsPhrase(testnet.length, countOwn(testnet, own))} listed on <a className="link" href="/evidence">the evidence page</a>, labelled as testnet.
+          {others} testnet transaction{others === 1 ? " is" : "s are"} listed on <a className="link" href="/evidence">the evidence page</a>, labelled as testnet.
         </p>
       ) : null}
       {mainnet.length === 0 && sample ? (

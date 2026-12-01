@@ -27,6 +27,8 @@ export type AppConfig = {
   fromBlock: number | null;
   /** Where the site is served, for absolute links in previews. */
   siteUrl: string | null;
+  /** Whether the facilitator reader also offers a local node and the testnet, for development. Off unless set to 1. */
+  devNetworks: boolean;
   problems: string[];
 };
 
@@ -57,6 +59,7 @@ export const PUBLIC_ENV_NAMES = [
   "NEXT_PUBLIC_FROM_BLOCK",
   "NEXT_PUBLIC_GITHUB_URL",
   "NEXT_PUBLIC_SITE_URL",
+  "NEXT_PUBLIC_DEV_NETWORKS",
 ] as const;
 export type PublicEnvName = (typeof PUBLIC_ENV_NAMES)[number];
 
@@ -175,6 +178,7 @@ export function readConfig(env: Partial<Record<PublicEnvName, string | undefined
     repoUrl,
     fromBlock,
     siteUrl,
+    devNetworks: blank(env.NEXT_PUBLIC_DEV_NETWORKS) === "1",
     problems,
   };
 }

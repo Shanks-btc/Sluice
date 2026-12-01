@@ -1,5 +1,5 @@
 // The figures the pages show about the evidence file, counted from its rows and nowhere else. A row says that a transaction happened; these
-// counts say no more than that, and keep the project's own wallets (the founder list) apart from anyone else's.
+// counts say no more than that, and keep the project's own wallets (the published list) apart from anyone else's.
 import type { EvidenceRow } from "../../../../src/evidence";
 import { countOwn } from "./own-rows";
 
@@ -7,9 +7,10 @@ export type EvidenceStats = {
   /** Mainnet rows, and how many of them name one of the project's own wallets. */
   mainnet: number;
   ownMainnet: number;
-  /** Different transactions among the mainnet `Settled` rows: one transaction may have a row for each claim it shows. */
+  /** Different transactions among all mainnet rows, and among the `Settled` ones: one transaction may have a row for each claim it shows. */
+  transactions: number;
   settlementTxs: number;
-  /** Different addresses in the Who column of mainnet `Settled` rows that are not on the founder list. */
+  /** Different addresses in the Who column of mainnet `Settled` rows that are not on the project's list. */
   outsidePayers: number;
   /** Whether a mainnet row shows the contracts' deployment, and whether one shows a payment settled. */
   deployed: boolean;
@@ -23,6 +24,7 @@ export function evidenceStats(rows: readonly EvidenceRow[], own: readonly string
   return {
     mainnet: mainnet.length,
     ownMainnet: countOwn(mainnet, own),
+    transactions: new Set(mainnet.map((r) => r.hash.toLowerCase())).size,
     settlementTxs: new Set(settled.map((r) => r.hash.toLowerCase())).size,
     outsidePayers: new Set(settled.map((r) => r.who.toLowerCase()).filter((who) => !mine.has(who))).size,
     deployed: mainnet.some((r) => r.event === "Deployed"),
@@ -30,9 +32,15 @@ export function evidenceStats(rows: readonly EvidenceRow[], own: readonly string
   };
 }
 
-/** What the landing page's label may say about mainnet: "Live" only when the rows show both a deployment and a settled payment there. */
-export const heroLabel = (stats: Pick<EvidenceStats, "deployed" | "settled">, chainId: number): string =>
-  stats.deployed && stats.settled ? `Live on QIE mainnet · chain ${chainId}` : `Built for QIE mainnet · chain ${chainId}`;
+/** The line under the landing page's buttons: how many different mainnet transactions the file records. Nothing when it records none. */
+export const transactionsLine = (transactions: number): string => (transactions === 0 ? "" : `${transactions} verified mainnet transaction${transactions === 1 ? "" : "s"} on QIE.`);
+
+/**
+ * What the landing page's label may say about mainnet: "Deployed" only when a mainnet row shows the deployment, in the same words as
+ * the contracts' status badge. A row shows that a transaction happened, so no label says that anything is running.
+ */
+export const heroLabel = (stats: Pick<EvidenceStats, "deployed">, chainId: number): string =>
+  stats.deployed ? `Deployed on QIE mainnet · chain ${chainId}` : `Built for QIE mainnet · chain ${chainId}`;
 
 /**
  * A row's claim in two parts: its type, like "paid-call-settlement", and what the recorder added after it in brackets, like the tool's name.

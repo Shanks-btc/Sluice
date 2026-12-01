@@ -122,7 +122,7 @@ export function scanClaims(file: string, text: string, mainnetRows: number, vaul
   return findings;
 }
 
-export const STATUSES = ["Live", "Tested on a fork", "Coming soon"] as const;
+export const STATUSES = ["Live", "Tested on a fork", "Not yet live"] as const;
 export type Status = (typeof STATUSES)[number];
 
 export type StatusRow = { surface: string; status: string; evidence: string; line: number };
@@ -144,9 +144,10 @@ export function parseStatusTable(markdown: string): StatusRow[] | undefined {
 
 /**
  * The rules for the status table:
- *  - the status is exactly one of Live, Tested on a fork, Coming soon;
- *  - Live names the evidence events it rests on, each with at least one mainnet row in docs/EVIDENCE.md;
- *  - Coming soon has no evidence ("—");
+ *  - the status is exactly one of Live, Tested on a fork, Not yet live;
+ *  - Live names what it rests on, as evidence events, or as claim types in code marks, each with at least one mainnet row in
+ *    docs/EVIDENCE.md;
+ *  - Not yet live has no evidence ("—");
  *  - Tested on a fork points at a file that exists (`exists` is injected so this stays testable).
  */
 export function checkStatusTable(
@@ -156,6 +157,8 @@ export function checkStatusTable(
 ): string[] {
   const problems: string[] = [];
   const mainnet = new Set(evidence.filter((r) => r.network === "mainnet").map((r) => r.event));
+  // A row's claim type, without what the recorder added in brackets.
+  const claims = new Set(evidence.filter((r) => r.network === "mainnet" && r.claim).map((r) => (r.claim as string).replace(/\s*\(.*$/, "")));
   for (const row of rows) {
     const where = `${row.surface} (line ${row.line})`;
     if (!(STATUSES as readonly string[]).includes(row.status)) {
@@ -163,13 +166,17 @@ export function checkStatusTable(
       continue;
     }
     if (row.status === "Live") {
-      const named = row.evidence.replace(/`/g, "").split(/[,\s]+/).filter((w) => w in EVENTS);
-      if (named.length === 0) problems.push(`${where}: Live needs evidence events from docs/EVIDENCE.md`);
-      for (const event of named) {
+      const events = row.evidence.replace(/`/g, "").split(/[,\s]+/).filter((w) => w in EVENTS);
+      const named = [...row.evidence.matchAll(/`([a-z]+(?:-[a-z]+)*)`/g)].map((m) => m[1] as string);
+      if (events.length === 0 && named.length === 0) problems.push(`${where}: Live needs evidence events or claim types from docs/EVIDENCE.md`);
+      for (const event of events) {
         if (!mainnet.has(event)) problems.push(`${where}: Live, but docs/EVIDENCE.md has no verified mainnet ${event} row`);
       }
-    } else if (row.status === "Coming soon") {
-      if (row.evidence !== "—") problems.push(`${where}: Coming soon must have — as its evidence`);
+      for (const claim of named) {
+        if (!claims.has(claim)) problems.push(`${where}: Live, but docs/EVIDENCE.md has no verified mainnet row with the claim ${claim}`);
+      }
+    } else if (row.status === "Not yet live") {
+      if (row.evidence !== "—") problems.push(`${where}: Not yet live must have — as its evidence`);
     } else {
       const path = row.evidence.replace(/`/g, "");
       if (!path || !exists(path)) problems.push(`${where}: Tested on a fork must point at a file that exists, not ${JSON.stringify(path)}`);

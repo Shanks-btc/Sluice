@@ -1,6 +1,7 @@
 // What the header's small status light shows, from a status reading. Green only for a reading that found everything working; a service that
 // did not answer, a reading that could not be made and a site with nothing to ask are all neutral, never green.
 import { formatUtc } from "./format";
+import { onlyRelayerLow } from "./service-status";
 import type { ServiceStatus } from "./service-status";
 
 export type DotState = "ok" | "warn" | "neutral";
@@ -25,6 +26,7 @@ export function dotFor(network: DotNetwork, status: ServiceStatus | null): Dot {
   if (!status) return { state: "neutral", label, text: "no reading of the services" };
   const read = ` Read ${formatUtc(Math.floor(status.checkedAt / 1000))}.`;
   if (status.overall === "operational") return { state: "ok", label, text: `services working.${read}` };
+  if (onlyRelayerLow(status)) return { state: "warn", label, text: `relayer balance low, top-up pending.${read}` };
   if (status.overall === "degraded") return { state: "warn", label, text: `services working with problems.${read}` };
   if (status.overall === "down") return { state: "neutral", label, text: `a service is not answering.${read}` };
   return { state: "neutral", label, text: "nothing to check on this site" };

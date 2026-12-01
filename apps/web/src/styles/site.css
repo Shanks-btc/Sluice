@@ -398,6 +398,154 @@ main {
   font-size: 18px;
 }
 
+/* The count of recorded transactions, under the buttons; it leads to the proof below */
+.hero-line a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 16px;
+  color: var(--fg-muted);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.hero-line a:hover {
+  color: var(--accent-text);
+}
+
+/* The product tour: one framed piece of the product at a time, on a tinted stage */
+.tour-tabs > .tabs {
+  justify-content: center;
+}
+.stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  padding: var(--space-3);
+  border-radius: var(--r-lg);
+  background: var(--tint-panel);
+}
+.stage > .frame {
+  max-width: 880px;
+}
+/* On a phone the three tabs fit one row without their icons. */
+@media (max-width: 479px) {
+  .tour-tabs .tab .icon {
+    display: none;
+  }
+}
+@media (min-width: 640px) {
+  .stage {
+    padding: var(--space-7);
+  }
+}
+
+/* Why Sluice: three short reasons */
+.why-strip {
+  list-style: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.why-strip li {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  padding: var(--space-6);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+.why-strip h3 {
+  font-size: 24px;
+}
+@media (min-width: 860px) {
+  .why-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* The safety controls, named on one card, close under the reasons above it */
+.section.safety {
+  padding-top: 0;
+}
+.safety-card {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+  padding: var(--space-7) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  text-align: center;
+}
+.safety-card h2 {
+  font-size: clamp(28px, 3.6vw, 40px);
+}
+.safety-chips {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.safety-chips li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  padding: 6px var(--space-4) 6px 14px;
+  border-radius: var(--r-pill);
+  background: var(--bg);
+  font-size: 15px;
+}
+
+/* Questions: closed until asked for */
+.faq-wrap {
+  max-width: calc(820px + 2 * var(--space-5));
+}
+.faq-list {
+  display: grid;
+  gap: var(--space-2);
+}
+.faq-item {
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+.faq-item > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 60px;
+  padding: var(--space-3) var(--space-5);
+  font-family: var(--font-heading);
+  font-size: 19px;
+  font-weight: 500;
+  list-style: none;
+  cursor: pointer;
+}
+.faq-item > summary::-webkit-details-marker {
+  display: none;
+}
+.faq-item > summary .icon {
+  rotate: 90deg;
+}
+.faq-item[open] > summary .icon {
+  rotate: -90deg;
+}
+.faq-answer {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 560px;
+  padding: 0 var(--space-5) var(--space-5);
+  color: var(--fg-secondary);
+  overflow-wrap: anywhere;
+}
+.faq-answer a {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 /* What Sluice is, in the project's own words: one calm statement */
 .statement {
   padding-block: calc(var(--section-space) * 0.6);
@@ -633,8 +781,30 @@ main {
 }
 .status-item {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   align-content: start;
+}
+.status-name {
+  font-size: 21px;
+}
+.status-addresses {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+.status-addresses > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.status-addresses dt {
+  min-width: 52px;
+  font-size: var(--fs-small);
+}
+.status-addresses dd {
+  margin: 0;
 }
 .status-head {
   display: flex;
@@ -707,44 +877,38 @@ main {
 }
 .footer-card {
   display: grid;
-  gap: var(--space-6);
+  gap: var(--space-5);
   padding: var(--space-5);
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
   background: var(--surface);
 }
 .footer-top {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-6);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-4) var(--space-6);
 }
 .footer-brand {
   display: inline-flex;
-  justify-self: start;
   align-items: center;
-  align-self: start;
   min-height: 44px;
 }
-.fcols {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-5);
-}
-.fcols h2 {
-  margin-bottom: var(--space-1);
-  font-family: var(--font-sans);
-  font-size: var(--fs-small);
-  letter-spacing: 0;
-  color: var(--fg-muted);
-}
-.fcols a {
+.footer-links {
   display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-5);
+}
+.footer-links a {
+  display: inline-flex;
   align-items: center;
+  justify-content: center;
   min-height: 44px;
+  min-width: 44px;
   font-size: 16px;
 }
-.fcols a:hover,
-.footer-legal a:hover {
+.footer-links a:hover {
   color: var(--accent-text);
 }
 .footer-bottom {
@@ -756,17 +920,7 @@ main {
   padding-top: var(--space-4);
   border-top: 1px solid var(--border);
 }
-.footer-legal {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--space-4);
-}
-.footer-legal a {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  min-width: 44px;
+.footer-event {
   font-size: var(--fs-small);
   color: var(--fg-muted);
 }
@@ -793,14 +947,8 @@ main {
   .footer-card {
     padding: var(--space-7);
   }
-  .fcols {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
 }
 @media (min-width: 960px) {
-  .footer-top {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
-  }
   .footer-network {
     flex: none;
   }

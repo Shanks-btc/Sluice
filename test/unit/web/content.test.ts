@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { expect } from "chai";
 import { parseStatusTable } from "../../../src/claims";
 import { parseEvidenceStrict } from "../../../src/evidence";
-import { CONTENT_PATH, buildContent, connectClientPage, differsOf, sectionOf, serialize } from "../../../src/web-content";
+import { CONTENT_PATH, buildContent, connectClientPage, sectionOf, serialize } from "../../../src/web-content";
+import { safeEntries } from "../../../src/secret-paths";
 import { DOC_SOURCES, PAGE_FOR_SOURCE } from "../../../apps/web/src/lib/content-types";
 import { escapeHtml, plainText, renderInline, renderMarkdown, resolveHref, slugify } from "../../../apps/web/src/lib/markdown";
 import { SIMULATION_BANNER, VECTORS, WALKTHROUGH_VECTOR_NAME, buildSimulation, initialPlayback, playbackReducer, refusalExamples, splitFee, walkthroughVector } from "../../../apps/web/src/lib/simulation";
@@ -28,42 +29,68 @@ describe("Web content: generated from the repository", () => {
     for (const d of content.docs) expect(d.markdown.length, d.slug).to.be.greaterThan(100);
   });
 
-  it("carries the README's founder description, status rows and differs table as written", () => {
+  const page = (slug: string) => buildContent(root).docs.find((d) => d.slug === slug)!.markdown;
+
+  it("carries the README's founder description and status rows as written", () => {
     const content = buildContent(root);
     expect(content.readme.description.startsWith("Payment middleware that lets MCP builders get paid")).to.equal(true);
     expect(content.readme.statusRows.length).to.be.greaterThan(10);
-    expect(content.differs.rows).to.have.length(8);
-    expect(content.differs.rows[0]!.other).to.contain("PayEndpoint");
-    expect(content.differs.intro).to.contain("PREBUILD-VERIFICATION");
   });
 
-  it("the evidence in the content is the evidence file", () => {
+  it("makes the how-it-works page from the README's section: its opening and its numbered steps, without the diagrams", () => {
+    const how = page("how-it-works");
+    expect(how.startsWith("# How it works")).to.equal(true);
+    expect(how).to.contain("An agent reaches a paid tool through its proxy.").and.to.contain("## One paid call").and.to.contain("**Sign.**");
+    expect(how).to.not.contain("The parts, and where each key lives");
+    expect(how).to.not.contain("mermaid").and.to.not.contain("## Architecture");
+  });
+
+  it("calls the decisions the design notes on the site", () => {
+    expect(page("decisions").startsWith("# Design notes")).to.equal(true);
+    expect(DOC_SOURCES.find((d) => d.slug === "decisions")!.title).to.equal("Design notes");
+  });
+
+  it("the evidence in the content is the evidence file, and the method page is the file up to its tables", () => {
     const content = buildContent(root);
     expect(content.evidence.rows).to.deep.equal(parseEvidenceStrict(read("docs/EVIDENCE.md")));
-    expect(content.evidence.intro).to.contain("pnpm evidence:check");
-    expect(content.evidence.intro).to.contain("## Columns");
-    expect(content.evidence.intro).to.not.contain("## Mainnet");
-    expect(content.evidence.intro).to.not.contain("# Evidence");
+    const method = page("evidence-method");
+    expect(method.startsWith("# How evidence is recorded")).to.equal(true);
+    expect(method).to.contain("pnpm evidence:check").and.to.contain("## How a row gets here").and.to.contain("## Columns");
+    expect(method).to.not.contain("## Mainnet");
   });
 
-  it("the connect-a-client page says plainly that it is documented and not tested with real clients", () => {
-    const page = buildContent(root).docs.find((d) => d.slug === "connect-a-client")!.markdown;
-    expect(page).to.contain("Documented, not yet tested with real clients");
-    expect(page).to.contain("Claude Code");
-    expect(page).to.contain("Cursor");
+  it("the connect-a-client page is a setup guide, keeps the proxy README's own word that the clients were not run, and points to the status page", () => {
+    const guide = page("connect-a-client");
+    expect(guide.startsWith("# Connect an MCP client: setup guide")).to.equal(true);
+    expect(guide).to.contain("Claude Code").and.to.contain("Cursor").and.to.contain("The status page says what has been tested.");
+    expect(guide).to.contain("**not** run in Claude Code or in Cursor");
+    expect(connectClientPage(read("packages/proxy/README.md"))).to.equal(guide);
   });
 
-  it("changes that label once the README's own status row changes", () => {
-    const readme = read("packages/proxy/README.md");
-    expect(connectClientPage(readme, "Coming soon")).to.contain("Documented, not yet tested with real clients");
-    expect(connectClientPage(readme, "Tested on a fork")).to.not.contain("Documented, not yet tested");
-    expect(connectClientPage(readme, "Tested on a fork")).to.contain("Tested on a fork");
+  it("shows the prior-work page from its own file, dated, with what was not established", () => {
+    const prior = page("prior-work").replace(/\r\n/g, "\n");
+    expect(prior).to.equal(read("docs/PRIOR-WORK.md").replace(/\r\n/g, "\n"));
+    expect(prior.startsWith("# Prior work\n")).to.equal(true);
+    expect(DOC_SOURCES.find((d) => d.slug === "prior-work")!.title).to.equal("Prior work");
+    expect(prior).to.contain("on 2026-11-19").and.to.contain("| Unknown |").and.to.contain("(PREBUILD-VERIFICATION.md)");
+    expect(prior.split("\n").filter((l) => l.startsWith("| ") && !l.startsWith("| ---")).length).to.be.greaterThan(6);
+    // The comparison with x402 is the spec's to make, and the page names no file about how the code was written.
+    expect(prior).to.not.match(/official x402|AGENTS\.md|Claude|How this differs|described above/);
+    expect(PAGE_FOR_SOURCE["docs/PRIOR-WORK.md"]).to.equal("/docs/prior-work");
+    expect(PAGE_FOR_SOURCE["README.md"]).to.equal(undefined);
   });
 
-  it("finds sections and the differs table, and refuses a table that changed shape", () => {
+  it("leads to the prior-work page from the documents' index alone", () => {
+    const src = join(root, "apps", "web", "src");
+    const files = (dir: string): string[] => safeEntries(join(src, dir)).flatMap((e) => (e.isDirectory() ? files(`${dir}/${e.name}`) : /\.(ts|tsx)$/.test(e.name) ? [`${dir}/${e.name}`] : []));
+    const naming = [...files("app"), ...files("components"), ...files("content")].filter((f) => /prior-work|Prior work/.test(readFileSync(join(src, f), "utf8")));
+    expect(naming).to.deep.equal(["app/docs/page.tsx"]);
+    for (const d of buildContent(root).docs) if (d.slug !== "prior-work") expect(d.markdown, d.slug).to.not.match(/\/docs\/prior-work\)|\]\([^)]*PRIOR-WORK\.md/);
+  });
+
+  it("finds sections, and refuses a heading that is not there", () => {
     expect(sectionOf("# T\n\n## A\nbody\n\n## B\nmore", "A")).to.equal("## A\nbody");
     expect(() => sectionOf("# T", "A")).to.throw();
-    expect(() => differsOf("## How this differs\n\n| a | b |\n| --- | --- |\n| 1 | 2 |")).to.throw(/columns/);
   });
 });
 
@@ -73,7 +100,7 @@ describe("Web content: the status list", () => {
   const evidence = parseEvidenceStrict(read("docs/EVIDENCE.md"));
 
   it("uses the README's three words", () => {
-    expect([...STATUSES]).to.deep.equal(["Live", "Tested on a fork", "Coming soon"]);
+    expect([...STATUSES]).to.deep.equal(["Live", "Tested on a fork", "Not yet live"]);
   });
 
   it("agrees with the README's status table for every surface it names", () => {
@@ -153,6 +180,13 @@ describe("Web content: the Markdown renderer", () => {
     expect(resolveHref("#section", options)).to.equal("#section");
     expect(resolveHref("https://x.example", options)).to.equal("https://x.example");
     expect(resolveHref("mailto:a@b.example", options)).to.equal("mailto:a@b.example");
+  });
+
+  it("keeps a path from the site's root as the page it names, never as a file of the repository", () => {
+    expect(resolveHref("/docs/risks", { source: "docs/TERMS.md", repoUrl: "https://github.com/x/y" })).to.equal("/docs/risks");
+    expect(resolveHref("/evidence#status", options)).to.equal("/evidence#status");
+    // What a browser would read as another site's address is not a path of this one.
+    for (const bad of ["/\\evil.example", "/\t/evil.example", "/\n/evil.example", "/ /evil.example", "/%2F%2Fevil.example"]) expect(resolveHref(bad, options), JSON.stringify(bad)).to.equal(undefined);
   });
 
   it("links a file with no page to the repository only when its address is set", () => {

@@ -377,9 +377,9 @@ describe("Hosting: nothing points at an address that is not this project's", () 
     });
 
   it("the README and the Vercel guide give the three addresses, the check with the right origin, the web project's name and the limits", () => {
-    for (const file of ["README.md", "docs/HOSTING-VERCEL.md"]) {
-      const text = read(file);
-      const from = text.indexOf("\n## Live deployment\n");
+    for (const [file, heading] of [["README.md", "Current status"], ["docs/HOSTING-VERCEL.md", "Live deployment"]] as const) {
+      const text = read(file).replace(/\r\n/g, "\n");
+      const from = text.indexOf(`\n## ${heading}\n`);
       expect(from, `${file} has the section`).to.be.greaterThan(0);
       const section = text.slice(from, text.indexOf("\n## ", from + 4));
       for (const address of ["https://sluice-facilitator.vercel.app", "https://sluice-tools.vercel.app", "https://sluice-psi.vercel.app"]) expect(section, file).to.contain(`<${address}>`);

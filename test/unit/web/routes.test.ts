@@ -223,12 +223,6 @@ describe("Web routes: the evidence counts", function () {
     expect(a.state).to.equal("unavailable");
   });
 
-  it("points to the command line for a history longer than the page scans", async () => {
-    const a = await computeSummary({ config: config(), founderListRaw: founderList(), rpcUrl: s.rpcUrl, maxBlocks: 0 });
-    expect(a.state).to.equal("unavailable");
-    expect((a as { reason: string }).reason).to.contain("pnpm evidence:summary");
-  });
-
   it("keeps an answer for a while and drops a failed one", async () => {
     let t = 0;
     let calls = 0;

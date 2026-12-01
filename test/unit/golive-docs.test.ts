@@ -31,6 +31,7 @@ const DOCS = [
   "docs/TRY-IT-BUILDER.md",
   "docs/TRY-IT-AGENT.md",
   "docs/OUTREACH.md",
+  "docs/GOING-LIVE.md",
 ];
 const IDEA =
   "Payment middleware that lets MCP builders get paid, with an MCP-compatible wallet so AI agents can pay for the tools and services they use. Agents pay per request on QIE using HTTP 402-style payments, in QUSDC, with no manual subscriptions or API keys.";
@@ -195,9 +196,11 @@ describe("Go-live documents: their links go somewhere", () => {
     });
   }
 
-  it("every document that the new documents point at in .github or docs exists, and each new document is pointed at from the README", () => {
+  it("each go-live document is pointed at from the README or from the guide to going live, which the README links", () => {
     const readme = read("README.md");
-    for (const file of DOCS) expect(readme, file).to.contain(file);
+    expect(readme).to.contain("(docs/GOING-LIVE.md)");
+    const both = readme + read("docs/GOING-LIVE.md");
+    for (const file of DOCS) expect(both, file).to.contain(file);
   });
 });
 

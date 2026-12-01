@@ -13,6 +13,22 @@ export const IDEA_SENTENCES = [
 export const SITE_TITLE = "Sluice";
 export const SITE_DESCRIPTION = IDEA;
 
+/** The landing page's three reasons. */
+export const WHY_SLUICE = [
+  { title: "Both sides covered", body: "A paywall SDK for builders, and a payment proxy and read-only wallet tools for agents." },
+  { title: "Made for QUSDC", body: "QUSDC has no permit, so calls are paid from a prepaid balance with one signature each." },
+  { title: "Open to checking", body: "The spec, the contracts and each recorded transaction are there to check." },
+] as const;
+
+/** The controls named on the landing page's card. The security page says what each is, and what can still go wrong. */
+export const SAFETY_CONTROLS = [
+  { icon: "power", label: "Kill switch" },
+  { icon: "gauge", label: "Daily caps" },
+  { icon: "coins", label: "2% fee cap" },
+  { icon: "key", label: "No open allowance" },
+  { icon: "wallet", label: "Leave any time" },
+] as const;
+
 export const QUSDC_FINDING = {
   heading: "QUSDC's admin can burn any holder's balance",
   body: "This risk is in QUSDC, not in Sluice. Read from QIE mainnet on 2026-11-18 with read-only calls: the token has a role, VAULT_ROLE, that allows burning the QUSDC held by any account with no approval from that account, and the account that holds the admin role can grant that role to any address, itself included.",

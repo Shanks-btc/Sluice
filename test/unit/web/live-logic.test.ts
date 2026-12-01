@@ -1149,7 +1149,7 @@ describe("Live pages: what the pages say is what the code does", () => {
 
   it("lists the owner's powers exactly as the README's table does", () => {
     const readme = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "..", "..", "README.md"), "utf8").replace(/\r\n/g, "\n") as string;
-    const section = readme.split("## What the owner can and cannot do")[1]?.split("\n## ")[0] ?? "";
+    const section = readme.split("## What the server does, and what it never does\n")[1]?.split("\n## ")[0] ?? "";
     const rows = [...section.matchAll(/^\| (Can|Cannot) \| ([^|]+) \| ([^|]+) \|$/gm)].map((m) => [m[1], m[2]?.trim(), m[3]?.trim()]);
     expect(rows.map((r) => [r[0], r[1]])).to.deep.equal(OWNER_POWERS.map((r) => [r[0], r[1]]));
   });

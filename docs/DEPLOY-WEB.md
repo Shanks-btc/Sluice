@@ -38,6 +38,7 @@ Set them in the Vercel project's settings, for Production and for Preview. The a
 | `NEXT_PUBLIC_FROM_BLOCK` | The block the router was deployed at, where scans for events stop. | the block of the deployment |
 | `NEXT_PUBLIC_GITHUB_URL` | The repository, for the footer's GitHub link and for links from the documents to files. Without it, neither link is shown. | `https://github.com/your-name/sluice` |
 | `NEXT_PUBLIC_SITE_URL` | Where the site is served, so link previews carry an absolute address. | `https://sluice.example` |
+| `NEXT_PUBLIC_DEV_NETWORKS` | For development only. Set to `1` to let the demo's facilitator reader choose a local node or the testnet, and read an address on this machine. Leave it empty on a published site. | `1` |
 
 **Server only.** These stay on the server. The browser never receives them.
 

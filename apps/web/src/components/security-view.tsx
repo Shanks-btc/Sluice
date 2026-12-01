@@ -73,7 +73,16 @@ export function SecurityView({ sessionCapUnits, networkLabel, depth }: { session
 
         <section className="stack" aria-labelledby="sec-qusdc">
           <h2 id="sec-qusdc" className="h-section">QUSDC</h2>
-          <p>{QUSDC_FINDING.body}</p>
+          <p><strong>{QUSDC_FINDING.heading}.</strong> {QUSDC_FINDING.body}</p>
+          <dl className="kv" data-testid="qusdc-facts">
+            {QUSDC_FINDING.facts.map(([k, v]) => (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd>{v}</dd>
+              </div>
+            ))}
+          </dl>
+          <p>{QUSDC_FINDING.tested}</p>
           <p><strong>What helps.</strong> {QUSDC_FINDING.advice}</p>
           <div className="card card-solid stack" data-testid="liquidity">
             <h3>Liquidity depth</h3>
@@ -96,7 +105,6 @@ export function SecurityView({ sessionCapUnits, networkLabel, depth }: { session
               <li key={o} className="card card-solid card-sm">{o}</li>
             ))}
           </ul>
-          <p data-testid="scheme-note">Sluice&apos;s payment scheme is an independent scheme. It is not an official x402 scheme.</p>
           <p>
             <Link className="link" href="/docs/risks">All the risks</Link> · <Link className="link" href="/terms">Terms</Link> · <Link className="link" href="/privacy">Privacy</Link> · <Link className="link" href="/status">Status</Link>
           </p>

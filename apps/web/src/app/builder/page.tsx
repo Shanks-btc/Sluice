@@ -56,7 +56,7 @@ export default function BuilderPage() {
               <span className="topic">Payee</span>
               <h3 className="mono-title">payee: &quot;0x…&quot;</h3>
               <p className="muted">
-                An address. A <code>.qie</code> name needs a resolver you supply.
+                The address that receives the earnings.
               </p>
             </div>
             <div className="card card-solid topic-card">

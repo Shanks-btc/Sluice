@@ -1,5 +1,5 @@
 // One card for each thing the live pages depend on, from one status reading. Each says its state three ways: an icon of its own shape, the
-// words, and a colour. A service that did not answer is "Unreachable", never fine, and what it would have reported is "Not read".
+// words, and a colour. A service that did not answer is "Unreachable", never fine, and what it would have reported shows "No data".
 // No hooks: rendered on the server, by the status page and by the landing page's preview.
 import { formatQie } from "../lib/format";
 import type { ServiceStatus } from "../lib/service-status";
@@ -18,7 +18,7 @@ export function healthViews(status: ServiceStatus): HealthCardView[] {
   const t = status.tools;
   const read = f.configured && f.reachable ? f : undefined;
   const missing = (id: string, title: string): HealthCardView =>
-    !f.configured ? { id, title, state: "unknown", value: "Not set", note: "No facilitator is set on this site." } : { id, title, state: "unknown", value: "Not read", note: "The facilitator did not answer." };
+    !f.configured ? { id, title, state: "unknown", value: "Not set", note: "No facilitator is set on this site." } : { id, title, state: "unknown", value: "No data", note: "The facilitator did not answer." };
 
   const facilitator: HealthCardView = !f.configured
     ? { id: "facilitator", title: "Facilitator", state: "unknown", value: "Not set", note: "This site has no facilitator to ask." }
@@ -26,7 +26,7 @@ export function healthViews(status: ServiceStatus): HealthCardView[] {
       ? { id: "facilitator", title: "Facilitator", state: "down", value: "Unreachable", note: "It did not answer this reading." }
       : f.ok && f.chainMatches && f.routerMatches && f.storeHealthy
         ? { id: "facilitator", title: "Facilitator", state: "ok", value: "Answering", note: "Its chain, router and journal check out." }
-        : { id: "facilitator", title: "Facilitator", state: "warn", value: "Answering with problems", note: "The details are listed below the cards on the status page." };
+        : { id: "facilitator", title: "Facilitator", state: "warn", value: "Answering with problems", note: "The details are listed with the status below." };
 
   const tools: HealthCardView = !t.configured
     ? { id: "tools", title: "Tool server", state: "unknown", value: "Not set", note: "This site has no tool server to ask." }

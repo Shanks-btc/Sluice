@@ -2,15 +2,20 @@
 // It counts Settled events, leaves out the founder wallets on the published list, and reports distinct payers and builders.
 //
 // Honesty rules: with no router configured it says so and shows no numbers; if the chain cannot be read it says that, and never
-// shows zero in its place. Read-only: eth_blockNumber and eth_getLogs only.
-import { parseFounderList, scanSettled, summarize, summaryRpc } from "../../../../src/summary";
+// shows zero in its place; while history is still being read it says how far it has got, and shows no number for part of it.
+// Read-only: eth_blockNumber and eth_getLogs only.
+import { parseFounderList, summarize, summaryRpc } from "../../../../src/summary";
 import type { FounderList, Summary } from "../../../../src/summary";
 import { parseWebUrl } from "./config";
 import type { AppConfig } from "./config";
+import { memoryStore, scanFromCheckpoint } from "./scan-checkpoint";
+import type { CheckpointStore } from "./scan-checkpoint";
 
 export type SummaryAnswer =
   | { state: "not_configured"; reason: string }
   | { state: "unavailable"; reason: string }
+  /** History is longer than one request reads, and not all of it is saved yet. The next request carries on. */
+  | { state: "catching_up"; reason: string; reached: number; toBlock: number }
   | {
       state: "ok";
       router: string;
@@ -32,11 +37,12 @@ export type SummaryDeps = {
   rpcUrl?: string;
   fromBlock?: number | null;
   fetchImpl?: typeof fetch;
-  /** The most blocks one request will scan. A longer history needs the command-line tool. */
-  maxBlocks?: number;
+  /** Where the scan's finished pieces are saved. Left out, nothing outlasts the call. */
+  store?: CheckpointStore;
+  /** How long one request starts new reads for, and the clock it is measured by. */
+  budgetMs?: number;
+  now?: () => number;
 };
-
-export const DEFAULT_MAX_BLOCKS = 400_000;
 
 export async function computeSummary(deps: SummaryDeps): Promise<SummaryAnswer> {
   const { config } = deps;
@@ -49,22 +55,23 @@ export async function computeSummary(deps: SummaryDeps): Promise<SummaryAnswer> 
   try {
     list = parseFounderList(deps.founderListRaw);
   } catch {
-    return { state: "unavailable", reason: "The founder wallet list could not be read, so no count is shown." };
+    return { state: "unavailable", reason: "The project's wallet list could not be read, so no count is shown." };
   }
   const rpc = summaryRpc(deps.rpcUrl ?? config.rpcUrl, deps.fetchImpl);
   try {
-    const latest = Number(BigInt((await rpc("eth_blockNumber", [])) as string));
-    if (latest - from > (deps.maxBlocks ?? DEFAULT_MAX_BLOCKS)) {
-      return { state: "unavailable", reason: "The router's history is longer than this page scans. Run pnpm evidence:summary for the count." };
+    const scan = await scanFromCheckpoint({ rpc, router: config.router, chainId: config.chainId, fromBlock: from, store: deps.store ?? memoryStore(), budgetMs: deps.budgetMs, now: deps.now });
+    if (!scan.complete) {
+      const block = (n: number) => n.toLocaleString("en-US");
+      return { state: "catching_up", reason: `Read up to block ${block(scan.reached)} of ${block(scan.toBlock)}. Reload the page to carry on.`, reached: scan.reached, toBlock: scan.toBlock };
     }
-    const scan = await scanSettled(rpc, config.router, from, latest);
+    // The wallet list is applied here, to the saved payments as to the new ones, so a changed list changes the count at once.
     const s: Summary = summarize(scan.events, list);
     return {
       state: "ok",
       router: config.router,
       listVersion: s.listVersion,
       founderWallets: s.founderWallets,
-      fromBlock: scan.fromBlock,
+      fromBlock: from,
       toBlock: scan.toBlock,
       settledEvents: s.settledEvents,
       excluded: s.excluded,
@@ -78,16 +85,19 @@ export async function computeSummary(deps: SummaryDeps): Promise<SummaryAnswer> 
   }
 }
 
-/** Keeps an answer for a short while so every visitor does not trigger a scan. */
-export function cached<T>(ttlMs: number, now: () => number = Date.now): (load: () => Promise<T>) => Promise<T> {
+/** Keeps an answer for a short while so every visitor does not trigger a scan. A failed answer, or one `keep` refuses, is not kept. */
+export function cached<T>(ttlMs: number, now: () => number = Date.now, keep: (answer: T) => boolean = () => true): (load: () => Promise<T>) => Promise<T> {
   let value: { at: number; data: Promise<T> } | undefined;
   return (load) => {
     if (value && now() - value.at < ttlMs) return value.data;
     const data = load();
     value = { at: now(), data };
-    data.catch(() => {
+    const drop = () => {
       if (value?.data === data) value = undefined;
-    });
+    };
+    data.then((answer) => {
+      if (!keep(answer)) drop();
+    }, drop);
     return data;
   };
 }

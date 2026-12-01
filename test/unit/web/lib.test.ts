@@ -321,19 +321,19 @@ describe("Web: status badges", () => {
   const evidence = (network: "mainnet" | "testnet", event: string) => ({ network, event });
   const live: ComponentStatus = { ...COMPONENTS[0]!, status: "Live", evidenceEvents: ["Deposited", "Settled"] };
 
-  it("keeps a fork-tested component at its status", () => {
-    for (const c of COMPONENTS) expect(effectiveStatus(c, []).status).to.equal(c.status);
+  it("keeps a fork-tested component at its status, and never leaves one Live without its rows", () => {
+    for (const c of COMPONENTS) expect(effectiveStatus(c, []).status, c.name).to.equal(c.status === "Live" ? "Not yet live" : c.status);
   });
 
-  it("downgrades Live to Coming soon with no evidence, and says what is missing", () => {
+  it("downgrades Live to Not yet live with no evidence, and says what is missing", () => {
     const r = effectiveStatus(live, []);
-    expect(r.status).to.equal("Coming soon");
+    expect(r.status).to.equal("Not yet live");
     expect(r.reason).to.contain("Deposited, Settled");
   });
 
   it("downgrades Live when the evidence is testnet only, or covers only some of the events", () => {
-    expect(effectiveStatus(live, [evidence("testnet", "Deposited"), evidence("testnet", "Settled")]).status).to.equal("Coming soon");
-    expect(effectiveStatus(live, [evidence("mainnet", "Deposited")]).status).to.equal("Coming soon");
+    expect(effectiveStatus(live, [evidence("testnet", "Deposited"), evidence("testnet", "Settled")]).status).to.equal("Not yet live");
+    expect(effectiveStatus(live, [evidence("mainnet", "Deposited")]).status).to.equal("Not yet live");
     expect(missingEvidence(live, [evidence("mainnet", "Deposited")])).to.deep.equal(["Settled"]);
   });
 
@@ -342,11 +342,11 @@ describe("Web: status badges", () => {
   });
 
   it("never shows Live for a component that names no evidence", () => {
-    expect(effectiveStatus({ ...live, evidenceEvents: [] }, [evidence("mainnet", "Settled")]).status).to.equal("Coming soon");
+    expect(effectiveStatus({ ...live, evidenceEvents: [] }, [evidence("mainnet", "Settled")]).status).to.equal("Not yet live");
   });
 
   it("styles each status differently", () => {
-    expect(new Set(["Live", "Tested on a fork", "Coming soon"].map((s) => badgeClass(s as never))).size).to.equal(3);
+    expect(new Set(["Live", "Tested on a fork", "Not yet live"].map((s) => badgeClass(s as never))).size).to.equal(3);
   });
 });
 

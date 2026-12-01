@@ -117,7 +117,7 @@ export function buildSimulation(): SimStep[] {
       id: "payment_required",
       actor: "Paid tool",
       title: "The tool answers with its price",
-      explain: "A call without payment gets the price, payee and router, as an x402-format error result.",
+      explain: "A call without payment gets the price, payee and router, in an HTTP 402-style reply.",
       label: "tool result (isError)",
       body: paymentRequiredResult(required),
     },

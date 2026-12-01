@@ -2,7 +2,7 @@
 
 Payment middleware for MCP servers. A tool declares a price in QUSDC and a payee. A call without payment gets back the
 price; a call with a signed payment runs the tool and queues the payment. It speaks x402 over MCP with the scheme name
-`sluice-intent`, written up in [`docs/SPEC.md`](../../docs/SPEC.md). It is an independent scheme, not an official x402 one.
+`sluice-intent`, written up in [`docs/SPEC.md`](../../docs/SPEC.md). The spec says how it compares with x402.
 
 ## Use it on a server
 

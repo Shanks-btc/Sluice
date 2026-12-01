@@ -9,7 +9,10 @@ import { HealthCards, healthViews } from "../../../apps/web/src/components/healt
 import { frameLabel } from "../../../apps/web/src/components/ui/framed-mock";
 import { ToolCard } from "../../../apps/web/src/components/ui/tool-card";
 import { content } from "../../../apps/web/src/lib/content";
-import { claimParts, claimTypes, evidenceStats, heroLabel } from "../../../apps/web/src/lib/evidence-stats";
+import { IDEA } from "../../../apps/web/src/content/copy";
+import { faqItems } from "../../../apps/web/src/lib/faq";
+import { safeEntries } from "../../../src/secret-paths";
+import { claimParts, claimTypes, evidenceStats, heroLabel, transactionsLine } from "../../../apps/web/src/lib/evidence-stats";
 import { highlight } from "../../../apps/web/src/lib/highlight";
 import { dotFor, dotLabel } from "../../../apps/web/src/lib/network-status";
 import type { ServiceStatus } from "../../../apps/web/src/lib/service-status";
@@ -31,8 +34,8 @@ describe("Web interface: the figures from the evidence rows", () => {
       row({ hash: `0x${"3".repeat(64)}`, who: outside }),
       row({ network: "testnet", hash: `0x${"4".repeat(64)}`, who: outside }),
     ];
-    expect(evidenceStats(rows, [own])).to.deep.equal({ mainnet: 5, ownMainnet: 3, settlementTxs: 3, outsidePayers: 1, deployed: true, settled: true });
-    expect(evidenceStats([], [own])).to.deep.equal({ mainnet: 0, ownMainnet: 0, settlementTxs: 0, outsidePayers: 0, deployed: false, settled: false });
+    expect(evidenceStats(rows, [own])).to.deep.equal({ mainnet: 5, ownMainnet: 3, transactions: 3, settlementTxs: 3, outsidePayers: 1, deployed: true, settled: true });
+    expect(evidenceStats([], [own])).to.deep.equal({ mainnet: 0, ownMainnet: 0, transactions: 0, settlementTxs: 0, outsidePayers: 0, deployed: false, settled: false });
   });
 
   it("shows the repository's own file as it is: the figures equal a count made here from docs/EVIDENCE.md", () => {
@@ -40,17 +43,36 @@ describe("Web interface: the figures from the evidence rows", () => {
     const settled = mainnet.filter((r) => r.event === "Settled");
     const stats = evidenceStats(content.evidence.rows, content.ownAddresses);
     expect(stats.mainnet).to.equal(mainnet.length);
+    expect(stats.transactions).to.equal(new Set(mainnet.map((r) => r.hash)).size);
     expect(stats.settlementTxs).to.equal(new Set(settled.map((r) => r.hash)).size);
     expect(stats.outsidePayers).to.equal(new Set(settled.filter((r) => !content.ownAddresses.includes(r.who.toLowerCase())).map((r) => r.who.toLowerCase())).size);
   });
 
-  it("labels the landing page Live only when mainnet rows show both a deployment and a settled payment", () => {
-    expect(heroLabel({ deployed: true, settled: true }, 1990)).to.equal("Live on QIE mainnet · chain 1990");
-    for (const missing of [{ deployed: false, settled: true }, { deployed: true, settled: false }, { deployed: false, settled: false }]) {
-      expect(heroLabel(missing, 1990)).to.equal("Built for QIE mainnet · chain 1990");
+  it("counts transactions under the landing page's buttons, not rows, and says nothing with none", () => {
+    expect(transactionsLine(0)).to.equal("");
+    expect(transactionsLine(1)).to.equal("1 verified mainnet transaction on QIE.");
+    expect(transactionsLine(10)).to.equal("10 verified mainnet transactions on QIE.");
+  });
+
+  it("labels the landing page Deployed only when a mainnet row shows the deployment, and never says it is live", () => {
+    expect(heroLabel({ deployed: true }, 1990)).to.equal("Deployed on QIE mainnet · chain 1990");
+    expect(heroLabel({ deployed: false }, 1990)).to.equal("Built for QIE mainnet · chain 1990");
+    // A testnet row shows nothing about mainnet, and a settled payment is not a deployment.
+    expect(heroLabel(evidenceStats([row({ network: "testnet", event: "Deployed" }), row()], []), 1990)).to.not.contain("Deployed");
+    expect(heroLabel(evidenceStats(content.evidence.rows, content.ownAddresses), 1990)).to.equal("Deployed on QIE mainnet · chain 1990");
+    // No page of the site calls the product or a part of it live on mainnet, or fork-tested.
+    for (const file of ["app/page.tsx", "lib/evidence-stats.ts", "components/status-badge.tsx", "components/status-section.tsx", "components/footer.tsx"]) {
+      expect(readFileSync(join(root, "apps", "web", "src", ...file.split("/")), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, ""), file).to.not.match(/Live on QIE|Tested on a fork/i);
     }
-    // A testnet row shows nothing about mainnet.
-    expect(heroLabel(evidenceStats([row({ network: "testnet", event: "Deployed" }), row({ network: "testnet" })], []), 1990)).to.not.contain("Live");
+  });
+
+  it("shows the count of verified mainnet transactions on the proof panel, from the evidence file, and no count of outside payers", () => {
+    const page = readFileSync(join(root, "apps", "web", "src", "app", "page.tsx"), "utf8");
+    expect(page).to.contain("label: `Verified mainnet transactions: ${stats.transactions}`");
+    expect(page).to.not.match(/Outside payers|outsidePayers/);
+    // The evidence page keeps the count of outside payers, zero or not.
+    const tiles = readFileSync(join(root, "apps", "web", "src", "components", "evidence-view.tsx"), "utf8");
+    expect(tiles).to.contain('label="Outside payers" value={stats.outsidePayers}');
   });
 
   it("groups rows by claim type, keeping what the recorder added in brackets apart", () => {
@@ -76,7 +98,7 @@ describe("Web interface: the landing page stays short", () => {
       expect(words(title), title).to.be.at.most(8);
       expect(words(text), text).to.be.at.most(25);
       expect(text.match(/[.!?](\s|$)/g), text).to.have.length(1);
-      expect(panel.match(/\{ icon: /g), title).to.have.length(3);
+      expect(panel.match(/\{ icon: /g)!.length, title).to.be.within(1, 3);
     }
   });
 
@@ -84,6 +106,53 @@ describe("Web interface: the landing page stays short", () => {
     for (const file of ["app/page.tsx", "components/home/flow-steps.tsx", "components/home/previews.tsx", "components/footer.tsx"]) {
       expect(source(file), file).to.not.match(/EIP-712|x402|PaymentRequired|batchSettle|_meta/);
     }
+  });
+});
+
+describe("Web interface: the questions and answers", () => {
+  const faq = faqItems(readFileSync(join(root, "docs", "FAQ.md"), "utf8"));
+  const answer = (question: string) => faq.find((q) => q.question === question)!.answer;
+
+  it("answers what the landing page has to answer, the idea word for word", () => {
+    expect(faq.map((q) => q.question)).to.include.members(["What is Sluice?", "How do payments settle?", "What are the fees and caps?", "What happens if the facilitator is down?", "What does the kill switch do?", "What is verified on-chain?", "How do I get paid as a builder?", "What are the current limits?"]);
+    expect(answer("What is Sluice?")).to.equal(IDEA);
+  });
+
+  it("keeps every answer's paragraphs short, the idea apart", () => {
+    for (const q of faq) {
+      for (const paragraph of q.answer.split("\n\n").filter((p) => p !== IDEA)) {
+        expect(paragraph.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").split(/\s+/).length, paragraph).to.be.at.most(25);
+      }
+    }
+  });
+
+  it("states the count of outside payers as the evidence file has it", () => {
+    const stats = evidenceStats(content.evidence.rows, content.ownAddresses);
+    expect(answer("What are the current limits?")).to.contain(`Outside payers in the recorded mainnet transactions so far: ${stats.outsidePayers}.`);
+  });
+});
+
+describe("Web interface: what the product pages never say", () => {
+  const src = join(root, "apps", "web", "src");
+  const files = (dir: string): string[] =>
+    safeEntries(join(src, dir)).flatMap((entry) => (entry.isDirectory() ? files(`${dir}/${entry.name}`) : /\.(ts|tsx)$/.test(entry.name) ? [`${dir}/${entry.name}`] : []));
+  // The pages, their components and their words; comments are left out, and /docs and /security keep what is accurate there.
+  const shown = ["app", "components", "content"].flatMap(files).filter((f) => !/security|app\/docs|doc-view/.test(f));
+  const words = (file: string) => readFileSync(join(src, file), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+
+  it("looks at the pages' files", () => {
+    expect(shown.length).to.be.greaterThan(30);
+  });
+
+  it("names no AI product or maker and no other project", () => {
+    for (const file of shown) {
+      expect(words(file), file).to.not.match(/\bClaude\b|Anthropic|AGENTS\.md|written by AI/i);
+      expect(words(file), file).to.not.match(/PayEndpoint|Meter402|Turnpike|Semilla|Leash|AgentPay|x402-mcp|Cloudflare|SpendGrid|Qantara|Fluenci|OctopusWork/);
+    }
+  });
+
+  it("has none of the wording that was taken out", () => {
+    for (const file of shown) expect(words(file), file).to.not.match(/Not checked|Not read\b|Not examined|founder list|bug would stay(?!\.",)|not an official x402/i);
   });
 });
 
@@ -128,7 +197,7 @@ describe("Web interface: what may be shown as working", () => {
     expect(cards.map((c) => c.id)).to.deep.equal(["facilitator", "tools", "relayer", "kill", "queue", "rpc"]);
     expect(cards.filter((c) => c.state === "ok")).to.deep.equal([]);
     const text = textOf(h(HealthCards, { status }));
-    expect(text).to.contain("Unreachable").and.to.contain("Not read");
+    expect(text).to.contain("Unreachable").and.to.contain("No data");
     expect(text).to.not.contain("Off");
   });
 

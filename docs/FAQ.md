@@ -1,4 +1,4 @@
-# Questions and answers
+# FAQ
 
 Short answers. Each one links to the file with the detail.
 
@@ -6,30 +6,54 @@ Short answers. Each one links to the file with the detail.
 
 Payment middleware that lets MCP builders get paid, with an MCP-compatible wallet so AI agents can pay for the tools and services they use. Agents pay per request on QIE using HTTP 402-style payments, in QUSDC, with no manual subscriptions or API keys.
 
-## Do I need a subscription or an API key?
+## How do payments settle?
 
-No. A paid call is covered by one signed message and a prepaid QUSDC balance in the router.
+An agent signs one payment per call. The facilitator checks it, then sends signed payments to the router on QIE in batches.
 
-## What does a call cost?
+The router credits the builder, and builders withdraw their earnings anytime.
 
-The builder sets each tool's price. The payer is debited exactly the signed amount. The router's fee comes out of the builder's side and is never above 2%.
+## What are the fees and caps?
 
-## Can I take a deposit back?
+Builders set each price. The router's fee comes from the builder's side and is never above 2%.
 
-Yes. A payer can take back any unspent balance at any time, with no delay.
+The demo page caps what one session deposits. Agent keys carry their own budget and cap per call.
 
-## Which wallets work?
+The facilitator also has daily caps on the gas it spends.
 
-The web app asks for QIE Wallet or MetaMask in the browser. It never asks for a private key or a seed phrase.
+## What happens if the facilitator is down?
 
-## Is this the x402 standard?
+A paid call that cannot be verified is refused before the tool runs.
 
-No. It is an independent scheme, not an official x402 scheme. The [spec](SPEC.md) lists the differences.
+A payment queued but not sent in time expires, and the payer is not charged.
 
-## Has anyone used it?
+Unspent balance stays in the router, and a payer can refund it directly from the contract.
 
-The [evidence file](EVIDENCE.md) lists each recorded transaction. The evidence page says how many of those rows come from the project's own wallets.
+## What does the kill switch do?
 
-## What are the risks?
+The operator can stop the facilitator from queuing, settling, topping up and relaying. Reading still works.
 
-QUSDC's admin can burn any holder's balance, including the router's, so keep deposits small. No outside security review of the contracts or the services has been done. Read the [risks](RISKS.md).
+It cannot freeze balances: refunds and withdrawals can go straight to the contract.
+
+## What is verified on-chain?
+
+The router checks each signature, uses each payment once and caps the fee. The vault enforces agent key limits.
+
+Each recorded transaction can be read again from QIE with `pnpm evidence:check`.
+
+## How do I get paid as a builder?
+
+Add the SDK's paywall to your MCP server, set a price and a payee, and run it.
+
+Withdraw your earnings from the builder page whenever you like.
+
+## What are the current limits?
+
+The services run on free hosting plans with daily limits. No outside security review has been done.
+
+Outside payers in the recorded mainnet transactions so far: 0.
+
+The [risks](RISKS.md) page lists the rest, including powers that QUSDC's admin holds.
+
+## Which payment scheme does Sluice use?
+
+Sluice uses its own sluice-intent payment scheme, in the style of HTTP 402. The [spec](SPEC.md) describes it.

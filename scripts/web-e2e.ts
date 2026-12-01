@@ -10,7 +10,9 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { readFile } from "node:fs/promises";
+import { createServer } from "node:http";
 import { createRequire } from "node:module";
+import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { parseEther } from "ethers";
 import { USDC, signedIntent } from "../test/helpers";
@@ -24,6 +26,8 @@ import type { ToolServer } from "../examples/paid-tools/src";
 import { DOC_SOURCES } from "../apps/web/src/lib/content-types";
 import { IDEA } from "../apps/web/src/content/copy";
 import { parseEvidenceStrict } from "../src/evidence";
+import { parseFounderList, scanSettled, summarize, summaryRpc } from "../src/summary";
+import { CONFIRMATIONS, PIECE_BLOCKS } from "../apps/web/src/lib/scan-checkpoint";
 
 const root = join(__dirname, "..");
 const webDir = join(root, "apps", "web");
@@ -33,6 +37,7 @@ type BrowserContext = import("playwright-core").BrowserContext;
 
 const PORT_EMPTY = 3210;
 const PORT_LIVE = 3211;
+const PORT_LONG = 3212;
 const results: Array<{ name: string; ok: boolean; error?: string }> = [];
 
 async function check(name: string, fn: () => Promise<void>): Promise<void> {
@@ -191,6 +196,7 @@ async function main(): Promise<void> {
     NEXT_PUBLIC_FACILITATOR_URL: stack.facilitatorUrl,
     NEXT_PUBLIC_TOOLS_URL: toolsUrl,
     NEXT_PUBLIC_FROM_BLOCK: "0",
+    NEXT_PUBLIC_DEV_NETWORKS: "1",
     SLUICE_RPC_URL: stack.rpcUrl,
     SLUICE_EXPLORER_URL: "http://127.0.0.1:9",
     SLUICE_FROM_BLOCK: "0",
@@ -252,7 +258,10 @@ async function main(): Promise<void> {
     await check("the landing page shows the evidence file's mainnet rows and no other transaction, or says there are none and labels the fork sample as not mainnet", async () => {
       const page = await open(plain, A);
       // The rows never stand alone: how many of them are the project's own is said under them.
-      if (onMainnet.length > 0) assert.match(await text(page, "proof-own"), /about the project's own wallets, by the founder list/);
+      if (onMainnet.length > 0) assert.equal((await text(page, "proof-own")).trim(), "These are transactions from the project's own wallets.");
+      // The line under the buttons counts different transactions, not rows.
+      const transactions = new Set(onMainnet.map((r) => r.hash)).size;
+      assert.match(await text(page, "hero-line"), new RegExp(`^${transactions} verified mainnet transactions? on QIE\\.$`));
       const links = await page.locator('a[href*="mainnet.qie.digital/tx"]').evaluateAll((els) => els.map((e) => e.getAttribute("href")));
       if (onMainnet.length === 0) {
         assert.match(await text(page, "proof-empty"), /No mainnet transactions recorded yet/);
@@ -269,40 +278,127 @@ async function main(): Promise<void> {
       await page.close();
     });
 
-    await check("no status badge says Live, and every badge is one of the README's words", async () => {
+    await check("each part shows as deployed on QIE mainnet only with a row for it, with the contracts' addresses on the explorer", async () => {
       const page = await open(plain, `${A}/status`);
       const statuses = await page.locator("[data-status]").evaluateAll((els) => els.map((e) => e.getAttribute("data-status")));
-      assert.ok(statuses.length >= 4);
-      for (const s of statuses) assert.ok(["Tested on a fork", "Coming soon"].includes(String(s)), `badge says ${s}`);
-      assert.equal((await page.content()).includes('data-status="Live"'), false);
+      const deployed = onMainnet.some((r) => r.event === "Deployed");
+      assert.deepEqual(statuses, [deployed ? "Deployed on QIE mainnet" : "No mainnet record", "No mainnet record", "No mainnet record", "No mainnet record"]);
+      if (deployed) assert.ok((await page.locator('[data-testid="status-addresses"] a[href^="https://mainnet.qie.digital/address/0x"]').count()) >= 1);
+      assert.equal(await page.getByTestId("status-note").count(), onMainnet.some((r) => r.event === "Settled") ? 1 : 0, "the facilitator's note stands only with a settled row");
+      assert.match(await text(page, "client-testing"), /documented, not yet tested with real clients/);
       await page.close();
     });
 
-    await check("the landing page warns of QUSDC's admin, the docs hold the differs table, and the docs, the spec and the security page say the scheme is not an official x402 one", async () => {
+    await check("the landing page says deployed, not live, and its proof panel counts the verified mainnet transactions, with the count of outside payers on the evidence page", async () => {
       const home = await open(plain, A);
-      assert.match(await home.locator("body").innerText(), /QUSDC.s admin can burn balances/);
-      assert.equal(await home.getByTestId("differs-table").count(), 0);
+      const transactions = new Set(onMainnet.map((r) => r.hash)).size;
+      assert.equal((await text(home, "hero-pill")).trim(), onMainnet.some((r) => r.event === "Deployed") ? "Deployed on QIE mainnet · chain 1990" : "Built for QIE mainnet · chain 1990");
+      const proof = await home.locator("#proof").innerText();
+      assert.match(proof, new RegExp(`Verified mainnet transactions: ${transactions}\\b`));
+      assert.doesNotMatch(proof, /Outside payers/);
       await home.close();
-      const docs = await open(plain, `${A}/docs`);
-      assert.equal(await docs.locator('[data-testid="differs-table"] tbody tr').count(), 8);
-      await docs.close();
-      const risks = await open(plain, `${A}/docs/risks`);
-      assert.match(await risks.locator("body").innerText(), /QUSDC's admin can burn any holder's balance/);
-      assert.match(await risks.locator("body").innerText(), /0xdC20F1fee9e03184ddabcCe96F01E3c570E43D45/);
-      await risks.close();
-      for (const path of ["/docs", "/docs/spec", "/security"]) {
-        const page = await open(plain, A + path);
-        assert.match(await page.locator("body").innerText(), /not an official x402 scheme/, path);
-        await page.close();
-      }
+      const evidencePage = await open(plain, `${A}/evidence`);
+      assert.match(await text(evidencePage, "evidence-tiles"), /Outside payers/);
+      const listed = parseFounderList(JSON.parse(await readFile(join(root, "docs", "founder-wallets.json"), "utf8"))).wallets.map((w) => w.address.toLowerCase());
+      const outside = new Set(onMainnet.filter((r) => r.event === "Settled" && !listed.includes(r.who.toLowerCase())).map((r) => r.who.toLowerCase())).size;
+      assert.equal((await text(evidencePage, "tile-outside-payers")).trim(), String(outside));
+      await evidencePage.close();
     });
 
-    await check("the footer has no line under its card, and names the network beside the addresses only when the site has them", async () => {
+    await check("no page of the site calls a part tested on a fork or live on QIE", async () => {
+      const page = await open(plain, A);
+      for (const path of ["/", "/demo", "/builder", "/wallet", "/docs", "/evidence", "/status", "/security"]) {
+        await page.goto(A + path, { waitUntil: "networkidle" });
+        // textContent, so that what sits in a closed answer or a hidden tab is read too.
+        assert.doesNotMatch((await page.locator("body").textContent()) ?? "", /Tested on a fork|Live on QIE/i, path);
+      }
+      await page.close();
+    });
+
+    await check("a published site's header reads Mainnet", async () => {
+      const page = await open(plain, A);
+      assert.equal(((await page.locator(".net-dot-label").textContent()) ?? "").trim(), "Mainnet");
+      await page.close();
+    });
+
+    await check("the evidence page holds the status section, and the header's status light leads to it", async () => {
+      const page = await open(plain, `${A}/evidence#status`);
+      await page.locator("#status").getByTestId("status-view").waitFor({ state: "visible", timeout: 20_000 });
+      assert.equal(await page.locator(".net-dot").getAttribute("href"), "/evidence#status");
+      await page.close();
+    });
+
+    await check("the landing page names the safety controls and links to the limits, the risk itself is on the security page, and the comparison with x402 is in the spec alone", async () => {
+      const home = await open(plain, A);
+      assert.match(await text(home, "safety-card"), /Kill switch[\s\S]*Daily caps[\s\S]*2% fee cap[\s\S]*No open allowance[\s\S]*Leave any time[\s\S]*Security and known limits/);
+      assert.equal(await home.getByTestId("why-strip").locator("li").count(), 3);
+      const homeText = await home.locator("body").innerText();
+      assert.doesNotMatch(homeText, /burn|Claude|Anthropic|AGENTS\.md|founder list|Not checked|Not read\b|testnet/i);
+      await home.close();
+      const security = await open(plain, `${A}/security`);
+      const body = await security.locator("body").innerText();
+      for (const part of [/QUSDC's admin can burn any holder's balance/, /0xdC20F1fee9e03184ddabcCe96F01E3c570E43D45/, /0xe1acec6312eb701D4A14De700CCec8DeE17a8D28/, /No outside security review/, /cannot be fixed after deployment/, /runs the tool before it is paid/]) assert.match(body, part);
+      assert.doesNotMatch(body, /x402/);
+      await security.close();
+      const docs = await open(plain, `${A}/docs`);
+      assert.equal(await text(docs, "scheme-banner"), "Sluice uses its own sluice-intent payment scheme, in the style of HTTP 402.");
+      assert.doesNotMatch(await docs.locator("body").innerText(), /official x402|PayEndpoint|AGENTS\.md/);
+      assert.match(await text(docs, "prior-work"), /Prior work/);
+      assert.equal(await docs.getByTestId("prior-work").locator("a").getAttribute("href"), "/docs/prior-work");
+      await docs.close();
+      const prior = await open(plain, `${A}/docs/prior-work`);
+      assert.equal((await prior.locator("h1").first().innerText()).trim(), "Prior work");
+      const comparison = await prior.locator("article").innerText();
+      assert.match(comparison, /PayEndpoint[\s\S]*Leash/);
+      assert.doesNotMatch(comparison, /AGENTS\.md|official x402|How this differs/);
+      await prior.close();
+      const spec = await open(plain, `${A}/docs/spec`);
+      assert.match(await spec.locator("body").innerText(), /not an official x402 scheme/);
+      await spec.close();
+      const risks = await open(plain, `${A}/docs/risks`);
+      assert.match(await risks.locator("body").innerText(), /0xe1acec6312eb701D4A14De700CCec8DeE17a8D28/);
+      await risks.close();
+    });
+
+    await check("the footer holds the other pages and the event line, and names the network beside the addresses only when the site has them", async () => {
       const page = await open(plain, A);
       const footer = await page.locator("footer").innerText();
       assert.match(footer, /Let agents pay for your tools\./);
-      assert.doesNotMatch(footer, /©|MIT|Hackathon|Claude|x402/);
+      assert.match(footer, /Built for QIE Hackathon 3\.0/);
+      assert.doesNotMatch(footer, /©|\bMIT\b|Claude|x402/);
+      assert.deepEqual(await page.locator("footer .footer-card a").evaluateAll((els) => els.map((e) => e.getAttribute("href"))), ["/", "/wallet", "/status", "/privacy", "/terms", "/security"]);
       assert.equal(await page.getByTestId("footer-contracts").count(), 0);
+      await page.close();
+    });
+
+    await check("every link between the site's pages leads to a page that is there, and every anchor to something on it", async () => {
+      const page = await open(plain, A);
+      const routes = ["/", "/demo", "/builder", "/wallet", "/docs", "/evidence", "/status", "/security", "/terms", "/privacy", "/no-such-page", ...slugs];
+      const targets = new Map<string, string>();
+      for (const route of routes) {
+        await page.goto(A + route, { waitUntil: "networkidle" });
+        const hrefs = await page.locator("a[href]").evaluateAll((els) => els.map((e) => e.getAttribute("href") ?? ""));
+        // The comparison with other work is reached from the documents alone.
+        if (!route.startsWith("/docs")) assert.ok(!hrefs.some((h) => h.startsWith("/docs/prior-work")), `${route} links to the prior-work page`);
+        for (const href of hrefs) {
+          if (!href.startsWith("/") && !href.startsWith("#")) continue;
+          const full = href.startsWith("#") ? `${route}${href}` : href;
+          if (!targets.has(full)) targets.set(full, route);
+        }
+      }
+      const broken: string[] = [];
+      for (const [target, from] of targets) {
+        const [pathPart, anchor] = target.split("#") as [string, string | undefined];
+        const response = await page.goto(A + (pathPart || "/"), { waitUntil: "networkidle" });
+        const status = response?.status() ?? 200;
+        if (status >= 400 && !(from === "/no-such-page" && pathPart === "/no-such-page")) broken.push(`${target} from ${from}: ${status}`);
+        else if (anchor) {
+          const found = await page.locator(`[id="${decodeURIComponent(anchor)}"]`).count();
+          if (found === 0) broken.push(`${target} from ${from}: nothing has that id`);
+        }
+      }
+      assert.ok(targets.size > 30, `links followed: ${targets.size}`);
+      assert.deepEqual(broken, []);
       await page.close();
     });
 
@@ -325,7 +421,8 @@ async function main(): Promise<void> {
 
     await check("the evidence page shows each network's rows, or an empty table where there are none, and says no router is configured, never zero", async () => {
       const page = await open(plain, `${A}/evidence`);
-      for (const [network, held] of [["mainnet", onMainnet], ["testnet", onTestnet]] as const) {
+      assert.equal(await page.getByTestId("evidence-testnet").count(), onTestnet.length === 0 ? 0 : 1, "a table for the testnet only when it has rows");
+      for (const [network, held] of [["mainnet", onMainnet], ["testnet", onTestnet]].filter(([, rows]) => (rows as unknown[]).length > 0) as Array<["mainnet" | "testnet", typeof onMainnet]>) {
         await visible(page, `evidence-${network}`);
         assert.equal(await page.locator(`[data-testid="evidence-${network}"] tbody tr`).count(), held.length, `${network} rows`);
         assert.equal(await page.getByTestId(`evidence-${network}-empty`).count(), held.length === 0 ? 1 : 0, `${network} empty state`);
@@ -337,9 +434,7 @@ async function main(): Promise<void> {
       assert.match(await text(page, "summary-empty"), /No router is configured/);
       assert.equal(await page.getByTestId("paid-calls").count(), 0);
       assert.match(await page.locator("body").innerText(), /pnpm evidence:check/);
-      const head = (await page.locator(".page-head").innerText()).replace(/\s+/g, " ");
-      assert.match(head, new RegExp(`Verified rows: mainnet ${onMainnet.length}[,;]`));
-      if (onMainnet.length > 0) assert.match(head, /project's own wallets/);
+      assert.doesNotMatch(await page.locator("main").innerText(), /founder list|testnet 0/i);
       await page.close();
     });
 
@@ -353,9 +448,10 @@ async function main(): Promise<void> {
       await page.close();
     });
 
-    await check("the connect-a-client page is labelled 'documented, not yet tested with real clients'", async () => {
+    await check("the connect-a-client page is a setup guide that keeps the proxy README's word on what was run", async () => {
       const page = await open(plain, `${A}/docs/connect-a-client`);
-      assert.match(await page.locator("body").innerText(), /Documented, not yet tested with real clients/);
+      assert.match(await page.locator("h1").first().innerText(), /Connect an MCP client: setup guide/);
+      assert.match(await page.locator("body").innerText(), /not run in Claude Code or in Cursor/);
       await page.close();
     });
 
@@ -408,27 +504,23 @@ async function main(): Promise<void> {
       await page.close();
     });
 
-    await check("the facilitator panel starts on the local network, never on mainnet, and names real funds when mainnet is chosen", async () => {
+    await check("the facilitator panel offers QIE mainnet alone on a published site", async () => {
       const page = await open(plain, `${A}/demo`);
-      assert.equal(await page.getByTestId("target-local").getAttribute("aria-checked"), "true");
-      assert.equal(await page.getByTestId("target-mainnet").getAttribute("aria-checked"), "false");
-      assert.match(await text(page, "target-note"), /no real funds/i);
-      await page.getByTestId("target-mainnet").click();
-      assert.match(await text(page, "target-note"), /real funds/i);
-      assert.equal(await page.inputValue("#fac-url"), "");
+      assert.equal(await page.getByTestId("target-local").count(), 0);
+      assert.equal(await page.getByTestId("target-testnet").count(), 0);
+      assert.match(await text(page, "target-note"), /QIE mainnet, chain 1990/);
+      assert.doesNotMatch(await text(page, "facilitator-panel"), /local network|Local node|testnet/i);
       await page.close();
     });
 
-    await check("the facilitator panel reads /health from a local facilitator and refuses a bad address", async () => {
+    await check("on a published site the facilitator panel takes an https address only: an address on this machine and a bad one are refused", async () => {
       const page = await open(plain, `${A}/demo`);
-      await page.fill("#fac-url", "ftp://nope");
-      assert.equal(await page.getByTestId("fac-health").isDisabled(), true);
-      await page.fill("#fac-url", stack.facilitatorUrl);
-      await page.getByTestId("fac-health").click();
-      await visible(page, "fac-result");
-      const result = await text(page, "fac-result");
-      assert.match(result, new RegExp(stack.routerAddress, "i"));
-      assert.match(result, /Chain\s+1990/);
+      for (const address of ["ftp://nope", stack.facilitatorUrl]) {
+        await page.fill("#fac-url", address);
+        assert.equal(await page.getByTestId("fac-health").isDisabled(), true, address);
+        assert.match(await text(page, "facilitator-panel"), /Use an https address of a facilitator\./);
+      }
+      assert.doesNotMatch(await text(page, "facilitator-panel"), /on this machine|on your machine|127\.0\.0\.1/i);
       await page.close();
     });
 
@@ -549,6 +641,16 @@ async function main(): Promise<void> {
       const { intent, signature } = await signedIntent(stack, stack.payer, stack.payer.address, builder, amount);
       await stack.router.connect(stack.stranger).settle(intent, signature);
     }
+
+    await check("with the development networks on, the facilitator panel starts on the local network, never on mainnet, and names real funds when mainnet is chosen", async () => {
+      const page = await open(await browser.newContext(), `${L}/demo`);
+      assert.equal(await page.getByTestId("target-local").getAttribute("aria-checked"), "true");
+      assert.equal(await page.getByTestId("target-mainnet").getAttribute("aria-checked"), "false");
+      assert.match(await text(page, "target-note"), /no real funds/i);
+      await page.getByTestId("target-mainnet").click();
+      assert.match(await text(page, "target-note"), /real funds/i);
+      await page.close();
+    });
 
     await check("the network is named as local with no real funds", async () => {
       const { context } = await walletContext(browser, stack, {}, 0n, parseEther("1"));
@@ -812,6 +914,21 @@ async function main(): Promise<void> {
       assert.doesNotMatch(labels, /private key|seed|mnemonic|recovery phrase|password/i);
       assert.equal(await page.locator("textarea, input[type=password]").count(), 0);
       await context.close();
+    });
+
+    await check("with the development flag the facilitator panel offers the local network and reads /health from a local facilitator", async () => {
+      const page = await open(await browser.newContext(), `${L}/demo`);
+      for (const id of ["local", "testnet", "mainnet"]) assert.equal(await page.getByTestId(`target-${id}`).count(), 1, id);
+      assert.equal(((await page.locator(".net-dot-label").textContent()) ?? "").trim(), "Test chain", "a build set to a local node never reads Mainnet");
+      await page.fill("#fac-url", "ftp://nope");
+      assert.equal(await page.getByTestId("fac-health").isDisabled(), true);
+      await page.fill("#fac-url", stack.facilitatorUrl);
+      await page.getByTestId("fac-health").click();
+      await visible(page, "fac-result");
+      const result = await text(page, "fac-result");
+      assert.match(result, new RegExp(stack.routerAddress, "i"));
+      assert.match(result, /Chain\s+1990/);
+      await page.close();
     });
 
     await check("the risk panel reports a token on the local chain from the server route", async () => {
@@ -1213,6 +1330,73 @@ async function main(): Promise<void> {
       await page.getByTestId("pay-cancel").click();
       assert.deepEqual(problems, []);
       await context.close();
+    });
+
+    // A history of 2,000,000 blocks, five times what the evidence page once gave up at. The node between the site and the local chain says
+    // the chain is that long, answers for the blocks that do not exist with no payment, and notes where each read starts.
+    await check("the evidence page counts a history of 2,000,000 blocks, saves what it has read, and reads only the newest blocks on the next count", async () => {
+      const real = await stack.provider.getBlockNumber();
+      const head = real + 2_000_000;
+      const asked: number[] = [];
+      const long = createServer((req, res) => {
+        let body = "";
+        req.on("data", (chunk) => (body += chunk));
+        req.on("end", () => {
+          void (async () => {
+            const call = JSON.parse(body) as { id: number; method: string; params: Array<{ fromBlock: string; toBlock: string }> };
+            const reply = (result: unknown) => res.end(JSON.stringify({ jsonrpc: "2.0", id: call.id, result }));
+            res.setHeader("content-type", "application/json");
+            if (call.method === "eth_blockNumber") return reply(`0x${head.toString(16)}`);
+            if (call.method === "eth_getLogs") {
+              const from = Number(BigInt(call.params[0]!.fromBlock));
+              asked.push(from);
+              if (from > real) return reply([]);
+              const to = Math.min(real, Number(BigInt(call.params[0]!.toBlock)));
+              call.params[0]!.toBlock = `0x${to.toString(16)}`;
+            }
+            const upstream = await fetch(stack.rpcUrl, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(call) });
+            res.end(await upstream.text());
+          })().catch(() => res.destroy());
+        });
+      });
+      await new Promise<void>((resolve) => long.listen(0, "127.0.0.1", resolve));
+      const site = startNext(PORT_LONG, {
+        NEXT_PUBLIC_ROUTER_ADDRESS: stack.routerAddress,
+        NEXT_PUBLIC_VAULT_ADDRESS: stack.vaultAddress,
+        NEXT_PUBLIC_RPC_URL: stack.rpcUrl,
+        NEXT_PUBLIC_FROM_BLOCK: "0",
+        SLUICE_RPC_URL: `http://127.0.0.1:${(long.address() as AddressInfo).port}`,
+        SLUICE_FROM_BLOCK: "0",
+      });
+      try {
+        await waitFor(`${base(PORT_LONG)}/terms`);
+        const list = parseFounderList(JSON.parse(await readFile(join(root, "docs", "founder-wallets.json"), "utf8")));
+        const expected = summarize((await scanSettled(summaryRpc(stack.rpcUrl), stack.routerAddress, 0)).events, list).paidCalls;
+        assert.ok(expected >= 3, `payments on the local chain: ${expected}`);
+        const context = await browser.newContext();
+        const read = async () => {
+          const page = await context.newPage();
+          await page.goto(`${base(PORT_LONG)}/evidence`, { waitUntil: "networkidle", timeout: 90_000 });
+          await visible(page, "evidence-summary", 90_000);
+          assert.equal(Number(await text(page, "paid-calls")), expected);
+          assert.match(await text(page, "evidence-summary"), new RegExp(`Blocks 0 to ${head.toLocaleString("en-US")} `));
+          await page.close();
+        };
+        await read();
+        assert.equal(Math.min(...asked), 0, "the first count reads from the router's first block");
+        asked.length = 0;
+        // One answer serves every visitor for a minute, so the second count is made after it.
+        await new Promise((resolve) => setTimeout(resolve, 61_000));
+        await read();
+        const tail = Math.floor((head - CONFIRMATIONS + 1) / PIECE_BLOCKS) * PIECE_BLOCKS;
+        assert.ok(asked.length > 0, "the second count reads the newest blocks");
+        assert.ok(Math.min(...asked) >= tail, `the second count read from block ${Math.min(...asked)}, before the newest piece at ${tail}`);
+        await context.close();
+      } finally {
+        stop(site);
+        long.closeAllConnections();
+        await new Promise((resolve) => long.close(resolve));
+      }
     });
 
     const failed = results.filter((r) => !r.ok);

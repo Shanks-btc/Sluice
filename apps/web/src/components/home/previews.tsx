@@ -1,8 +1,10 @@
-// The pieces of the product the landing page frames, built from the site's own components and a reading of the services this site is set to.
-// Nothing in a frame is made up for the picture, and a frame with nothing read says so.
+// The pieces of the product the landing page frames, built from the site's own components, the repository's example code and a reading of
+// the services this site is set to. Nothing in a frame is made up for the picture, and a frame with nothing read says so.
+import { content } from "../../lib/content";
 import { readStatusForGlance } from "../../lib/service-status-server";
 import { categoryOf } from "../../lib/tool-catalogue";
 import { HealthCards } from "../health-cards";
+import { CodeBlock } from "../ui/code-block";
 import { EmptyState } from "../ui/empty-state";
 import { FramedMock, frameLabel } from "../ui/framed-mock";
 import { Skeleton } from "../ui/skeleton";
@@ -10,7 +12,7 @@ import { ToolCard } from "../ui/tool-card";
 
 export function PreviewPending({ title }: { title: string }) {
   return (
-    <FramedMock title={title} label="Not read">
+    <FramedMock title={title} label="Reading">
       <Skeleton text="Reading the services…" lines={3} />
     </FramedMock>
   );
@@ -25,8 +27,8 @@ export async function ToolsPreview() {
   const tools = status?.tools;
   if (!status || !tools || !tools.configured || !tools.reachable || tools.tools.length === 0) {
     return (
-      <FramedMock title={title} label="Not read">
-        <EmptyState title="No prices read" icon="help">
+      <FramedMock title={title} label="No data">
+        <EmptyState title="No prices to show" icon="help">
           <p>{status ? "The tool server gave no prices in this reading." : NO_SERVICES}</p>
         </EmptyState>
       </FramedMock>
@@ -43,6 +45,17 @@ export async function ToolsPreview() {
   );
 }
 
+/** The SDK call that puts a price on a tool: the repository's own example. */
+export function SnippetPreview() {
+  return (
+    <FramedMock title="A paid tool in your MCP server" label="Example" note="The repository's own example. A test type-checks it against the SDK.">
+      <div className="code-scroll-wrap">
+        <CodeBlock code={content.snippets.wrapTool} title="wrap-tool.ts" />
+      </div>
+    </FramedMock>
+  );
+}
+
 const LIMITS = [
   ["Budget", "All a key may spend."],
   ["Cap per call", "The most one payment may be."],
@@ -54,7 +67,7 @@ const LIMITS = [
 export async function ControlsPreview() {
   const status = await readStatusForGlance();
   return (
-    <FramedMock title="Limits and switches" label={status ? frameLabel(status.realFunds) : "Not read"} note={status ? "Switch and balance as the facilitator reports them." : NO_SERVICES}>
+    <FramedMock title="Limits and switches" label={status ? frameLabel(status.realFunds) : "No data"} note={status ? "Switch and balance as the facilitator reports them." : NO_SERVICES}>
       <div className="stack">
         <ul className="limit-grid" aria-label="What limits an agent key">
           {LIMITS.map(([name, what]) => (
@@ -66,6 +79,26 @@ export async function ControlsPreview() {
         </ul>
         {status ? <HealthCards status={status} only={["kill", "relayer"]} /> : null}
       </div>
+    </FramedMock>
+  );
+}
+
+/** The services, as the latest reading has them. */
+export async function HealthPreview() {
+  const title = "Services";
+  const status = await readStatusForGlance();
+  if (!status) {
+    return (
+      <FramedMock title={title} label="No data">
+        <EmptyState title="No reading to show" icon="help">
+          <p>{NO_SERVICES}</p>
+        </EmptyState>
+      </FramedMock>
+    );
+  }
+  return (
+    <FramedMock title={title} label={frameLabel(status.realFunds)} note={`A reading of ${status.network}, at most fifteen minutes old.`}>
+      <HealthCards status={status} />
     </FramedMock>
   );
 }

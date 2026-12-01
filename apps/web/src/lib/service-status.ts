@@ -99,6 +99,18 @@ export function readFacilitatorHealth(json: unknown, expected: { chainId: number
 }
 
 /** What is wrong, from the readings, most serious first. */
+/** What the pages call a state whose one problem is the relayer holding less QIE than its alert level. */
+export const LOW_BALANCE_LABEL = "Relayer balance low. Top-up pending";
+
+/** Whether the relayer's low balance, and the alerts that report it, are all that is wrong in a reading. */
+export function onlyRelayerLow(s: Pick<ServiceStatus, "overall" | "facilitator" | "tools" | "rpc">): boolean {
+  const f = s.facilitator;
+  if (s.overall !== "degraded" || !f.configured || !f.reachable || !f.lowBalance) return false;
+  if (!f.alerts.every((a) => a === "low_balance")) return false;
+  // Judged again as if the balance were enough: nothing else may remain.
+  return judge({ facilitator: { ...f, lowBalance: false, alerts: [] }, tools: s.tools, rpc: s.rpc }).problems.length === 0;
+}
+
 export function judge(s: Pick<ServiceStatus, "facilitator" | "tools" | "rpc">): { overall: Overall; problems: string[] } {
   const problems: string[] = [];
   let down = false;

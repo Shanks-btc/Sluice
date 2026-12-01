@@ -91,8 +91,11 @@ export type Summary = {
   amountUnits: bigint;
 };
 
+/** The fields of a settled payment that the count reads. */
+export type CountedEvent = Pick<SettledEvent, "payer" | "payee" | "signer" | "amount">;
+
 /** The whole filter. Pure, so a test can pin it. */
-export function summarize(events: SettledEvent[], list: FounderList): Summary {
+export function summarize(events: readonly CountedEvent[], list: FounderList): Summary {
   const founders = founderAddresses(list);
   const payers = new Set<string>();
   const builders = new Set<string>();

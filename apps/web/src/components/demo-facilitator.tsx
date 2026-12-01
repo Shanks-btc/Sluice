@@ -1,7 +1,8 @@
 "use client";
 // "Connect to a Sluice facilitator": paste a facilitator's address and read its /health and /status. It reads and nothing else: no
-// payment is made from this panel. The network is chosen by the person, starts on "Local" and never on mainnet, and is named on
-// the panel wherever it matters.
+// payment is made from this panel. The public site checks QIE mainnet, at an https address, and says so. With
+// NEXT_PUBLIC_DEV_NETWORKS=1 the person may choose a local node or the testnet instead, starting on "Local", and an address on
+// this machine is taken.
 import { useState } from "react";
 import type { KeyboardEvent } from "react";
 import { getHealth, getStatus, targetWarning, validateFacilitatorUrl } from "../lib/facilitator";
@@ -12,11 +13,13 @@ import type { NetworkId } from "../lib/networks";
 import { useConfig } from "./providers";
 import { ProgressBar } from "./ui/progress-bar";
 
-const ORDER: NetworkId[] = ["local", "testnet", "mainnet"];
+const DEV_ORDER: NetworkId[] = ["local", "testnet", "mainnet"];
+const PUBLIC_ORDER: NetworkId[] = ["mainnet"];
 
 export function FacilitatorPanel() {
   const config = useConfig();
-  const [target, setTarget] = useState<NetworkId>("local");
+  const order = config.devNetworks ? DEV_ORDER : PUBLIC_ORDER;
+  const [target, setTarget] = useState<NetworkId>(order[0]!);
   const [text, setText] = useState(config.facilitatorUrl ?? "");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -25,17 +28,18 @@ export function FacilitatorPanel() {
   const [status, setStatus] = useState<StatusView | null>(null);
   const [statusProblem, setStatusProblem] = useState<string | null>(null);
 
-  const check = validateFacilitatorUrl(text);
+  // An address on this machine, and the warnings about the choice of network, belong to development.
+  const check = validateFacilitatorUrl(text, { local: config.devNetworks });
   const network = NETWORKS[target];
-  const warning = check.ok ? targetWarning(target, check.url) : undefined;
+  const warning = config.devNetworks && check.ok ? targetWarning(target, check.url) : undefined;
   const chainNote = health?.chainId !== undefined && health.chainId !== network.chainId ? `The facilitator reports chain ${health.chainId}, not ${network.chainId}.` : undefined;
 
   /** A radio group has one tab stop: the arrows move the choice, and the focus with it. */
   const onRadioKey = (e: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? ORDER.length - 1 : 0;
+    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? order.length - 1 : 0;
     if (step === 0) return;
     e.preventDefault();
-    const next = ORDER[(index + step) % ORDER.length]!;
+    const next = order[(index + step) % order.length]!;
     setTarget(next);
     e.currentTarget.parentElement?.querySelector<HTMLButtonElement>(`[data-testid="target-${next}"]`)?.focus();
   };
@@ -65,28 +69,34 @@ export function FacilitatorPanel() {
       <h3 className="h-card">Connect to a Sluice facilitator</h3>
       <p className="muted">Read a facilitator&apos;s health and one intent&apos;s state. It only reads: no payment, no key.</p>
 
-      <fieldset className="stack networks">
-        <legend className="label">Network you are checking</legend>
-        <div className="seg" role="radiogroup" aria-label="Network">
-          {ORDER.map((id, index) => (
-            <button key={id} type="button" role="radio" aria-checked={target === id} tabIndex={target === id ? 0 : -1} onClick={() => setTarget(id)} onKeyDown={(e) => onRadioKey(e, index)} data-testid={`target-${id}`}>
-              {NETWORKS[id].label}
-              {id !== "local" ? ` (${NETWORKS[id].chainId})` : ""}
-            </button>
-          ))}
-        </div>
-        <p className={network.realFunds ? "banner" : "banner banner-info"} data-testid="target-note">
-          <span className={network.realFunds ? "tag tag-warn" : "tag tag-info"}>{network.realFunds ? "Real funds" : "No real funds"}</span>
-          <span>
-            {network.label}, chain {network.chainId}. {network.note}
-          </span>
+      {order.length > 1 ? (
+        <fieldset className="stack networks">
+          <legend className="label">Network you are checking</legend>
+          <div className="seg" role="radiogroup" aria-label="Network">
+            {order.map((id, index) => (
+              <button key={id} type="button" role="radio" aria-checked={target === id} tabIndex={target === id ? 0 : -1} onClick={() => setTarget(id)} onKeyDown={(e) => onRadioKey(e, index)} data-testid={`target-${id}`}>
+                {NETWORKS[id].label}
+                {id !== "local" ? ` (${NETWORKS[id].chainId})` : ""}
+              </button>
+            ))}
+          </div>
+          <p className={network.realFunds ? "banner" : "banner banner-info"} data-testid="target-note">
+            <span className={network.realFunds ? "tag tag-warn" : "tag tag-info"}>{network.realFunds ? "Real funds" : "No real funds"}</span>
+            <span>
+              {network.label}, chain {network.chainId}. {network.note}
+            </span>
+          </p>
+        </fieldset>
+      ) : (
+        <p className="muted" data-testid="target-note">
+          Checks a facilitator on {network.label}, chain {network.chainId}.
         </p>
-      </fieldset>
+      )}
 
       <div className={text && !check.ok ? "field field-error" : "field"}>
         <label htmlFor="fac-url">Facilitator address</label>
-        <input id="fac-url" value={text} onChange={(e) => setText(e.target.value)} placeholder="http://127.0.0.1:8402" autoComplete="off" spellCheck={false} />
-        {text && !check.ok ? <span className="field-error-text">{check.reason}</span> : <span className="hint">An https address, or an http address on this machine.</span>}
+        <input id="fac-url" value={text} onChange={(e) => setText(e.target.value)} placeholder={config.devNetworks ? "http://127.0.0.1:8402" : "https://facilitator.example"} autoComplete="off" spellCheck={false} />
+        {text && !check.ok ? <span className="field-error-text">{check.reason}</span> : <span className="hint">{config.devNetworks ? "An https address, or an http address on this machine." : "An https address."}</span>}
       </div>
       {warning ? <p className="banner banner-info" role="status">{warning}</p> : null}
       <div className="row">

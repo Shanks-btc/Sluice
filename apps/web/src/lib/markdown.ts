@@ -49,6 +49,9 @@ export function resolveHref(href: string, options: RenderOptions): string | unde
   if (raw.startsWith("#")) return raw;
   if (SAFE.test(raw)) return raw;
   if (/^[a-z][a-z0-9+.-]*:/i.test(raw) || raw.startsWith("//")) return undefined; // javascript:, data: and the rest
+  // A path from the site's root is a page of the site already, as the terms write it. Only a plain one is kept: a browser reads a
+  // second slash, a backslash or a tab after the first slash as the start of another site's address.
+  if (raw.startsWith("/")) return /^\/(?:[A-Za-z0-9][A-Za-z0-9._~/-]*)?(?:#[A-Za-z0-9._~-]*)?$/.test(raw) ? raw : undefined;
   const [pathPart, hash] = raw.split("#") as [string, string | undefined];
   const parts = options.source.split("/").slice(0, -1);
   for (const seg of pathPart.split("/")) {

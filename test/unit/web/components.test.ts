@@ -6,22 +6,26 @@ import * as ts from "typescript";
 import type { EvidenceRow } from "../../../src/evidence";
 import { BuilderDashboard } from "../../../apps/web/src/components/builder-dashboard";
 import { vaultVerifiedClaims } from "../../../src/claims";
-import { ContractsNote, EvidenceTable, SummaryView } from "../../../apps/web/src/components/evidence-view";
+import { ContractsNote, EvidenceTable, SummaryPending, SummaryView } from "../../../apps/web/src/components/evidence-view";
 import { MAINNET, TESTNET } from "../../../apps/web/src/lib/networks";
 import { content } from "../../../apps/web/src/lib/content";
 import { explorerShowsVault } from "../../../src/vault-record";
 import { parseFounderList } from "../../../src/summary";
-import { countOwn, ownRowsPhrase, ownRowsSentence } from "../../../apps/web/src/lib/own-rows";
-import { FOOTER_COLUMNS, Footer } from "../../../apps/web/src/components/footer";
+import { countOwn, ownFootnote } from "../../../apps/web/src/lib/own-rows";
+import { EVENT_LINE, FOOTER_LINKS, Footer } from "../../../apps/web/src/components/footer";
 import { PayerDashboard } from "../../../apps/web/src/components/payer-dashboard";
 import { EMPTY_MAINNET, FORK_LABEL, ProofStrip } from "../../../apps/web/src/components/proof-strip";
 import type { ForkSample } from "../../../apps/web/src/components/proof-strip";
 import { RiskResult } from "../../../apps/web/src/components/risk-panel";
 import { SecurityView } from "../../../apps/web/src/components/security-view";
+import { QUSDC_FINDING } from "../../../apps/web/src/content/copy";
 import { StatusBadge, StatusGrid } from "../../../apps/web/src/components/status-badge";
 import { SimulationBanner } from "../../../apps/web/src/components/demo-simulation";
 import { WalletBar } from "../../../apps/web/src/components/wallet-bar";
-import { readConfig } from "../../../apps/web/src/lib/config";
+import { PUBLIC_ENV_NAMES, readConfig } from "../../../apps/web/src/lib/config";
+import { FacilitatorPanel } from "../../../apps/web/src/components/demo-facilitator";
+import { StatusDotPending } from "../../../apps/web/src/components/network-status";
+import { validateFacilitatorUrl } from "../../../apps/web/src/lib/facilitator";
 import { COMPONENTS } from "../../../apps/web/src/status";
 import type { ComponentStatus } from "../../../apps/web/src/status";
 import { h, html, textOf, withApp } from "../../../apps/web/test-support/render";
@@ -101,38 +105,32 @@ describe("Web components: whose rows they are", () => {
   const strip = (rows: EvidenceRow[]) => textOf(h(ProofStrip, { rows, own }));
   const table = (rows: EvidenceRow[]) => textOf(h(EvidenceTable, { network: "mainnet", rows, own }));
 
-  it("says under the transactions that all are the project's own, and that none counts as use by anyone else", () => {
-    for (const text of [strip(rowsOf(mine, mine)), table(rowsOf(mine, mine))]) {
-      expect(text).to.contain("Of the mainnet rows, all are about the project's own wallets, by the founder list.");
-      expect(text).to.contain("None of them is counted as use by anyone else.");
-    }
+  const FOOTNOTE = "These are transactions from the project's own wallets.";
+  const count = (text: string, part: string) => text.split(part).length - 1;
+
+  it("says once under the transactions that they are from the project's own wallets, while all are", () => {
+    for (const text of [strip(rowsOf(mine, mine)), table(rowsOf(mine, mine))]) expect(count(text, FOOTNOTE)).to.equal(1);
   });
 
-  it("says how many are, when only some are, and that none are, when none are", () => {
+  it("says how many are when only some are, never that these are, and nothing when none are", () => {
     for (const view of [strip, table]) {
-      expect(view(rowsOf(mine, theirs, theirs))).to.contain("Of the mainnet rows, 1 is about the project's own wallets");
-      expect(view(rowsOf(mine, mine, theirs))).to.contain("Of the mainnet rows, 2 are about the project's own wallets");
-      expect(view(rowsOf(theirs))).to.contain("Of the mainnet rows, none are about the project's own wallets");
-      expect(view(rowsOf(mine, theirs))).to.not.contain("None of them is counted");
+      expect(view(rowsOf(mine, theirs, theirs))).to.contain("1 of these 3 records is from the project's own wallets.");
+      expect(view(rowsOf(mine, mine, theirs))).to.contain("2 of these 3 records are from the project's own wallets.");
+      expect(view(rowsOf(mine, theirs))).to.not.contain(FOOTNOTE);
+      expect(view(rowsOf(theirs))).to.not.contain("own wallets");
     }
   });
 
   it("matches an address whatever its letter case, counts every row and not only the newest shown, and says nothing with no row", () => {
     expect(countOwn([{ who: mine }, { who: mine.toLowerCase() }, { who: theirs }], own)).to.equal(2);
     const many = rowsOf(theirs, mine, mine, mine, mine, mine, mine, mine);
-    expect(textOf(h(ProofStrip, { rows: many, limit: 2, own }))).to.contain("Of the mainnet rows, 7 are about");
+    expect(textOf(h(ProofStrip, { rows: many, limit: 2, own }))).to.contain("7 of these 8 records are");
     for (const text of [strip([]), table([])]) expect(text).to.not.contain("own wallets");
-    expect(ownRowsSentence("testnet", 0, 0)).to.equal("");
-    expect(ownRowsPhrase(0, 0)).to.equal("");
-    expect([ownRowsPhrase(4, 4), ownRowsPhrase(4, 1), ownRowsPhrase(4, 0)]).to.deep.equal([", all of them about the project's own wallets", ", 1 of them about the project's own wallets", ", none of them about the project's own wallets"]);
+    expect([ownFootnote(0, 0), ownFootnote(4, 0)]).to.deep.equal(["", ""]);
+    expect(ownFootnote(4, 4)).to.equal(FOOTNOTE);
   });
 
-  it("says it of testnet rows too, beside their count on the landing page", () => {
-    const text = textOf(h(ProofStrip, { rows: [row("testnet", { who: mine })], own }));
-    expect(text).to.contain("1 testnet transaction, all of them about the project's own wallets listed on");
-  });
-
-  it("passes the pages the published list, and every count of rows on them is followed by what the list finds", () => {
+  it("passes the pages the published list, and puts every table and list of rows through the footnote", () => {
     const published = parseFounderList(JSON.parse(readFileSync(join(root, "docs", "founder-wallets.json"), "utf8")));
     expect(content.ownAddresses).to.deep.equal(published.wallets.map((w) => w.address.toLowerCase()).sort());
     for (const network of ["mainnet", "testnet"] as const) {
@@ -142,35 +140,116 @@ describe("Web components: whose rows they are", () => {
     for (const page of ["app/page.tsx", "app/evidence/page.tsx"]) {
       const text = source(page);
       expect(text, page).to.contain("own={content.ownAddresses}");
-      // A count of rows written into a page is always followed by the phrase that says how many are the project's own.
-      for (const m of text.matchAll(/\{(?:content\.evidence\.)?(mainnet|testnet)\}(.{0,40})/g)) expect(m[2], `${page}: the ${m[1]} count`).to.match(/^\{ownRowsPhrase\(/);
+      // Neither page writes a count of rows of its own into its words: the lists and tables carry their footnote.
+      expect([...text.matchAll(/\{(?:content\.evidence\.)?(mainnet|testnet)\}/g)], page).to.have.length(0);
     }
-    // The landing page writes no count of rows of its own: the list of rows on it says underneath how many are the project's own.
-    expect([...source("app/page.tsx").matchAll(/\{(?:content\.evidence\.)?(mainnet|testnet)\}/g)].length).to.equal(0);
-    expect([...source("app/evidence/page.tsx").matchAll(/\{content\.evidence\.(mainnet|testnet)\}/g)].length).to.equal(2);
   });
 });
 
 describe("Web components: status badges", () => {
-  const live: ComponentStatus = { ...COMPONENTS[1]!, status: "Live", evidenceEvents: ["Settled"] };
+  const router = `0x${"11".repeat(20)}`;
+  const vault = `0x${"22".repeat(20)}`;
+  const badges = (rows: Array<{ network: "mainnet" | "testnet"; event: string }>) => [...html(h(StatusGrid, { rows, addresses: { router, vault } })).matchAll(/data-status="([^"]+)"/g)].map((m) => m[1]);
 
-  it("shows every component's real status, and none is Live while the evidence file has no mainnet row", () => {
-    const out = html(h(StatusGrid, { rows: [] }));
+  it("says there is no mainnet record while no mainnet row shows a part, and shows no address as deployed", () => {
+    const out = html(h(StatusGrid, { rows: [], addresses: { router, vault } }));
     for (const c of COMPONENTS) expect(out).to.contain(c.name);
-    expect(out).to.not.contain('data-status="Live"');
-    expect((out.match(/>Tested on a fork</g) ?? []).length).to.equal(COMPONENTS.length);
+    expect(badges([])).to.deep.equal(COMPONENTS.map(() => "No mainnet record"));
+    expect(out).to.not.contain(router);
   });
 
-  it("shows Live as Coming soon when the typed list says Live and the evidence does not", () => {
-    const out = html(h(StatusBadge, { component: live, rows: [] }));
-    expect(out).to.contain('data-status="Coming soon"');
-    expect(out).to.not.contain(">Live<");
-    expect(out).to.contain("No verified mainnet row");
+  it("calls the contracts deployed only with a mainnet Deployed row, and links their addresses on the explorer", () => {
+    expect(badges([{ network: "testnet", event: "Deployed" }])[0]).to.equal("No mainnet record");
+    expect(badges([{ network: "mainnet", event: "Deployed" }])).to.deep.equal(["Deployed on QIE mainnet", "No mainnet record", "No mainnet record", "No mainnet record"]);
+    const out = html(h(StatusGrid, { rows: [{ network: "mainnet", event: "Deployed" }], addresses: { router, vault } }));
+    for (const address of [router, vault]) expect(out).to.contain(`https://mainnet.qie.digital/address/${address}`);
   });
 
-  it("shows Live only with a mainnet row for the event", () => {
-    expect(html(h(StatusBadge, { component: live, rows: [{ network: "testnet", event: "Settled" }] }))).to.not.contain(">Live<");
-    expect(html(h(StatusBadge, { component: live, rows: [{ network: "mainnet", event: "Settled" }] }))).to.contain('data-status="Live"');
+  it("calls no program that runs off the chain deployed because payments settled, and says under the facilitator what such rows show", () => {
+    // A Settled row shows a payment on the chain. No row says which program sent it.
+    const settled = [{ network: "mainnet" as const, event: "Settled" }];
+    expect(badges(settled)).to.deep.equal(COMPONENTS.map(() => "No mainnet record"));
+    const note = "Mainnet rows show settlements, not which program sent them.";
+    expect(textOf(h(StatusGrid, { rows: settled })).split(note)).to.have.length(2);
+    for (const rows of [[], [{ network: "testnet" as const, event: "Settled" }]]) expect(textOf(h(StatusGrid, { rows }))).to.not.contain(note);
+  });
+
+  it("shows the repository's evidence file as it is: the contracts deployed, nothing else, and no word the file cannot support", () => {
+    const text = textOf(h(StatusGrid, { rows: content.evidence.rows }));
+    expect(badges(content.evidence.rows)).to.deep.equal(["Deployed on QIE mainnet", "No mainnet record", "No mainnet record", "No mainnet record"]);
+    expect(text).to.not.match(/Tested on a fork|\bLive\b|In development/);
+  });
+
+  it("shows a part listed as Live as deployed only with a mainnet row for its events", () => {
+    const live: ComponentStatus = { ...COMPONENTS[1]!, status: "Live", evidenceEvents: ["Settled"] };
+    expect(html(h(StatusBadge, { component: live, rows: [] }))).to.contain('data-status="No mainnet record"');
+    expect(html(h(StatusBadge, { component: live, rows: [{ network: "testnet", event: "Settled" }] }))).to.contain('data-status="No mainnet record"');
+    expect(html(h(StatusBadge, { component: live, rows: [{ network: "mainnet", event: "Settled" }] }))).to.contain('data-status="Deployed on QIE mainnet"');
+  });
+});
+
+describe("Web components: the demo's facilitator reader", () => {
+  const panel = (env: Parameters<typeof readConfig>[0]) => html(withApp(h(FacilitatorPanel), readConfig(env)));
+
+  it("offers QIE mainnet alone on a published site: no choice, no local node, no testnet", () => {
+    for (const env of [{}, { NEXT_PUBLIC_DEV_NETWORKS: "" }, { NEXT_PUBLIC_DEV_NETWORKS: "0" }, { NEXT_PUBLIC_DEV_NETWORKS: "true" }]) {
+      const out = panel(env);
+      expect(out).to.contain("Checks a facilitator on QIE mainnet, chain 1990.");
+      expect(out).to.not.match(/role="radio"|Local node|local network|testnet|127\.0\.0\.1|on this machine|1983/i);
+    }
+  });
+
+  it("offers a local node and the testnet only with NEXT_PUBLIC_DEV_NETWORKS=1", () => {
+    const out = panel({ NEXT_PUBLIC_DEV_NETWORKS: "1" });
+    expect([...out.matchAll(/data-testid="target-(local|testnet|mainnet)"/g)].map((m) => m[1])).to.deep.equal(["local", "testnet", "mainnet"]);
+    expect(out).to.contain("Local node or fork").and.to.contain("QIE testnet");
+  });
+
+  it("reads an address on this machine only in development", () => {
+    const local = "http://127.0.0.1:8402";
+    expect(validateFacilitatorUrl(local, { local: false })).to.deep.equal({ ok: false, reason: "Use an https address of a facilitator." });
+    expect(validateFacilitatorUrl("https://localhost:8402", { local: false }).ok).to.equal(false);
+    expect(validateFacilitatorUrl("ftp://nope", { local: false })).to.deep.equal({ ok: false, reason: "Use an https address of a facilitator." });
+    expect(validateFacilitatorUrl("https://f.example", { local: false })).to.deep.equal({ ok: true, url: "https://f.example" });
+    expect(validateFacilitatorUrl(local, { local: true }).ok).to.equal(true);
+    expect(panel({ NEXT_PUBLIC_FACILITATOR_URL: local })).to.contain("Use an https address of a facilitator.");
+    expect(panel({ NEXT_PUBLIC_FACILITATOR_URL: local, NEXT_PUBLIC_DEV_NETWORKS: "1" })).to.not.contain("Use an https address of a facilitator.");
+  });
+});
+
+describe("Web components: the environment label of a published site", () => {
+  const settings = ["NODE_ENV", ...PUBLIC_ENV_NAMES];
+  /** The header's light as the server draws it, under these settings and no others. */
+  const label = (env: Record<string, string>) => {
+    const before = settings.map((name) => [name, process.env[name]] as const);
+    try {
+      for (const name of settings) delete process.env[name];
+      Object.assign(process.env, env);
+      return /<span class="net-dot-label">([^<]*)<\/span>/.exec(html(h(StatusDotPending)))![1];
+    } finally {
+      for (const [name, value] of before) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+    }
+  };
+
+  it("reads Mainnet in a production build with the settings the hosting guide gives", () => {
+    const guide = readFileSync(join(root, "docs", "HOSTING-VERCEL.md"), "utf8");
+    const chain = /^\| `NEXT_PUBLIC_CHAIN_ID` \| public \| `(\d+)` \|/m.exec(guide)![1]!;
+    expect(chain).to.equal("1990");
+    expect(label({ NODE_ENV: "production", NEXT_PUBLIC_CHAIN_ID: chain })).to.equal("Mainnet");
+    expect(label({ NODE_ENV: "production", NEXT_PUBLIC_CHAIN_ID: chain, NEXT_PUBLIC_RPC_URL: "https://rpc1mainnet.qie.digital/" })).to.equal("Mainnet");
+  });
+
+  it("reads Mainnet in a production build with nothing set, whatever the development flag says", () => {
+    expect(label({ NODE_ENV: "production" })).to.equal("Mainnet");
+    expect(label({ NODE_ENV: "production", NEXT_PUBLIC_DEV_NETWORKS: "1" })).to.equal("Mainnet");
+  });
+
+  it("does not read Mainnet for a build set to a local node or the testnet", () => {
+    expect(label({ NODE_ENV: "production", NEXT_PUBLIC_RPC_URL: "http://127.0.0.1:8545" })).to.equal("Test chain");
+    expect(label({ NODE_ENV: "production", NEXT_PUBLIC_CHAIN_ID: "1983" })).to.equal("Testnet");
   });
 });
 
@@ -278,6 +357,10 @@ describe("Web components: the evidence view", () => {
     expect(notConfigured).to.not.contain("paid-calls");
     const unavailable = html(h(SummaryView, { answer: { state: "unavailable", reason: "The chain could not be read just now." }, founder }));
     expect(unavailable).to.contain("could not be read").and.to.not.contain("paid-calls");
+    const reading = html(h(SummaryView, { answer: { state: "catching_up", reason: "Read up to block 20 of 90. Reload the page to carry on.", reached: 20, toBlock: 90 }, founder }));
+    expect(reading).to.contain("Still reading the chain").and.to.contain("Read up to block 20 of 90.").and.to.contain('data-state="catching_up"');
+    expect(reading).to.not.contain("paid-calls").and.to.not.contain("distinct-payers");
+    expect(textOf(h(SummaryPending))).to.contain("Use by outside wallets").and.to.contain("Reading the chain");
   });
 
   it("shows the counts, the QUSDC paid and what was left out when they were read", () => {
@@ -291,8 +374,8 @@ describe("Web components: the evidence view", () => {
     expect(out).to.contain('data-testid="distinct-payers">2<');
     expect(out).to.contain('data-testid="distinct-builders">1<');
     expect(out).to.contain("3.500000");
-    expect(out).to.contain("left out as founder wallets: 2");
-    expect(out).to.contain("version 1, 2 wallets");
+    expect(textOf(h(SummaryView, { answer: { state: "ok", router: who, listVersion: 1, founderWallets: 2, fromBlock: 1, toBlock: 99, settledEvents: 5, excluded: 2, paidCalls: 3, distinctPayers: 2, distinctBuilders: 1, amountUnits: "3500000" }, founder: { version: 1, wallets: 2 } }))).to.contain("from the project's wallets: 2");
+    expect(out).to.contain("2 published wallets (list version 1)").and.to.contain("Use by outside wallets");
   });
 });
 
@@ -355,17 +438,14 @@ describe("Web components: the risk result", () => {
 describe("Web components: the footer", () => {
   const contracts = { router: `0x${"11".repeat(20)}`, vault: `0x${"22".repeat(20)}`, network: { ...MAINNET, label: "QIE mainnet" } };
 
-  it("has three short columns and a row of legal links, and no GitHub link unless the repository address is set", () => {
+  it("holds the links that are not primary pages, and no GitHub link unless the repository address is set", () => {
     const without = html(h(Footer, { repoUrl: null }));
     expect(without).to.not.contain("github.com");
-    expect(FOOTER_COLUMNS.map((c) => [c.heading, c.links.map(([, label]) => label)])).to.deep.equal([
-      ["Product", ["Demo", "Builders", "Evidence"]],
-      ["Learn", ["How it works", "Docs", "FAQ"]],
-      ["Get started", ["Try a paid call", "Wallet", "Status"]],
-    ]);
-    for (const href of ["/demo", "/builder", "/evidence", "/#how", "/docs", "/docs/faq", "/wallet", "/status", "/privacy", "/terms", "/security"]) {
-      expect(without, href).to.contain(`href="${href}"`);
-    }
+    expect(FOOTER_LINKS.map(([href, label]) => [label, href])).to.deep.equal([["Wallet", "/wallet"], ["Status", "/status"], ["Privacy", "/privacy"], ["Terms", "/terms"], ["Security", "/security"]]);
+    const card = without.slice(without.indexOf('class="footer-card"'));
+    expect([...card.matchAll(/href="(\/[^"]*)"/g)].map((m) => m[1])).to.deep.equal(["/", "/wallet", "/status", "/privacy", "/terms", "/security"]);
+    expect(textOf(h(Footer, { repoUrl: null }))).to.contain(EVENT_LINE);
+    expect(EVENT_LINE).to.equal("Built for QIE Hackathon 3.0");
     const withRepo = html(h(Footer, { repoUrl: "https://github.com/x/y" }));
     expect(withRepo).to.contain('href="https://github.com/x/y"').and.to.contain('rel="noopener noreferrer"');
   });
@@ -388,14 +468,24 @@ describe("Web components: the footer", () => {
     expect(readFileSync(join(root, "apps", "web", "src", "app", "layout.tsx"), "utf8")).to.contain("network: config.network");
   });
 
-  it("has no line under the card about the year, the licence, the event or who wrote the code, and nothing about NEAR or Veylo", () => {
+  it("says nothing about the year, the licence, who wrote the code or the scheme, and nothing about NEAR or Veylo", () => {
     const out = textOf(h(Footer, { repoUrl: null, contracts }));
-    expect(out).to.not.match(/©|MIT|Hackathon|Claude|x402|\bNEAR\b|Veylo/i);
+    expect(out).to.not.match(/©|\bMIT\b|Claude|Anthropic|x402|independent scheme|\bNEAR\b|Veylo/i);
   });
 
-  it("keeps the note that the scheme is not an official x402 one in the spec and on the security page", () => {
+  it("keeps the comparison with x402 in the spec, and the whole of QUSDC's risk and the other limits on the security page", () => {
     expect(readFileSync(join(root, "docs", "SPEC.md"), "utf8")).to.contain("It is not an official x402 scheme.");
-    expect(textOf(h(SecurityView, { sessionCapUnits: 1_000_000, networkLabel: "QIE mainnet", depth: undefined }))).to.contain("It is not an official x402 scheme.");
+    const security = textOf(h(SecurityView, { sessionCapUnits: 1_000_000, networkLabel: "QIE mainnet", depth: undefined }));
+    expect(security).to.not.contain("x402");
+    for (const part of [QUSDC_FINDING.heading, QUSDC_FINDING.body, ...QUSDC_FINDING.facts.flat(), QUSDC_FINDING.tested, QUSDC_FINDING.advice, ...QUSDC_FINDING.others]) {
+      expect(security.replace(/\s+/g, " "), part).to.contain(part);
+    }
+    // The two role holders, as the risks document has them too.
+    const risks = readFileSync(join(root, "docs", "RISKS.md"), "utf8");
+    for (const address of ["0xdC20F1fee9e03184ddabcCe96F01E3c570E43D45", "0xe1acec6312eb701D4A14De700CCec8DeE17a8D28"]) {
+      expect(security).to.contain(address);
+      expect(risks).to.contain(address);
+    }
   });
 });
 

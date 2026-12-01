@@ -1,5 +1,6 @@
-// The foot of every page: a call to try a paid call, then one light card with the brand, three short link columns, the contracts this site is
-// set to and a row of legal links. The GitHub link appears only when the deployer has set the repository address.
+// The foot of every page: a call to try a paid call, then one light card with the brand, the links that are not among the five primary
+// pages, the contracts this site is set to and the event the project was built for. The GitHub link appears only when the deployer has
+// set the repository address.
 import Link from "next/link";
 import { explorerAddressUrl } from "../lib/networks";
 import type { NetworkInfo } from "../lib/networks";
@@ -8,40 +9,15 @@ import { AddressChip } from "./ui/address-chip";
 import { ButtonLink } from "./ui/button";
 import { GrainShape } from "./ui/grain-shape";
 
-type FooterLink = readonly [href: string, label: string];
-
-export const FOOTER_COLUMNS: ReadonlyArray<{ heading: string; links: readonly FooterLink[] }> = [
-  {
-    heading: "Product",
-    links: [
-      ["/demo", "Demo"],
-      ["/builder", "Builders"],
-      ["/evidence", "Evidence"],
-    ],
-  },
-  {
-    heading: "Learn",
-    links: [
-      ["/#how", "How it works"],
-      ["/docs", "Docs"],
-      ["/docs/faq", "FAQ"],
-    ],
-  },
-  {
-    heading: "Get started",
-    links: [
-      ["/demo", "Try a paid call"],
-      ["/wallet", "Wallet"],
-      ["/status", "Status"],
-    ],
-  },
-];
-
-const LEGAL: readonly FooterLink[] = [
+export const FOOTER_LINKS: ReadonlyArray<readonly [href: string, label: string]> = [
+  ["/wallet", "Wallet"],
+  ["/status", "Status"],
   ["/privacy", "Privacy"],
   ["/terms", "Terms"],
   ["/security", "Security"],
 ];
+
+export const EVENT_LINE = "Built for QIE Hackathon 3.0";
 
 export type FooterContracts = { router: string | null; vault: string | null; network: NetworkInfo };
 
@@ -64,22 +40,8 @@ export function Footer({ repoUrl, contracts }: { repoUrl: string | null; contrac
             <Link href="/" className="footer-brand" aria-label="Sluice, home">
               <Wordmark />
             </Link>
-            <div className="fcols">
-              {FOOTER_COLUMNS.map((c) => (
-                <nav key={c.heading} aria-labelledby={`f-${c.heading.replace(/\s+/g, "-")}`}>
-                  <h2 id={`f-${c.heading.replace(/\s+/g, "-")}`}>{c.heading}</h2>
-                  {c.links.map(([href, label]) => (
-                    <Link key={label} href={href}>
-                      {label}
-                    </Link>
-                  ))}
-                </nav>
-              ))}
-            </div>
-          </div>
-          <div className="footer-bottom">
-            <nav className="footer-legal" aria-label="Legal">
-              {LEGAL.map(([href, label]) => (
+            <nav className="footer-links" aria-label="More">
+              {FOOTER_LINKS.map(([href, label]) => (
                 <Link key={href} href={href}>
                   {label}
                 </Link>
@@ -90,6 +52,9 @@ export function Footer({ repoUrl, contracts }: { repoUrl: string | null; contrac
                 </a>
               ) : null}
             </nav>
+          </div>
+          <div className="footer-bottom">
+            <p className="footer-event">{EVENT_LINE}</p>
             {contracts && listed.length > 0 ? (
               <div className="footer-contracts" data-testid="footer-contracts">
                 <span className="footer-network">

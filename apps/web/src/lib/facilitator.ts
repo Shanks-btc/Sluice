@@ -6,11 +6,12 @@ import type { NetworkId } from "./networks";
 
 export type UrlCheck = { ok: true; url: string } | { ok: false; reason: string };
 
-/** An https address, or an http address on this machine. No credentials, no query, no fragment. */
-export function validateFacilitatorUrl(text: string): UrlCheck {
+/** An https address, or, unless `local` is false, an http address on this machine. No credentials, no query, no fragment. */
+export function validateFacilitatorUrl(text: string, { local = true }: { local?: boolean } = {}): UrlCheck {
   const t = text.trim();
   if (t === "") return { ok: false, reason: "Enter the address of a facilitator." };
   const url = parseWebUrl(t);
+  if (!local && (!url || isLocalUrl(url.toString()))) return { ok: false, reason: "Use an https address of a facilitator." };
   if (!url) return { ok: false, reason: "Use an https address, or an http address on this machine, like http://127.0.0.1:8402." };
   if (url.search || url.hash) return { ok: false, reason: "The address must not have a query or a fragment." };
   return { ok: true, url: url.toString().replace(/\/+$/, "") };
