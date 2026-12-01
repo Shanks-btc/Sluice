@@ -2,8 +2,6 @@
 
 ![Sluice: pay-per-use for AI tools and APIs on QIE](docs/images/banner.png)
 
-Pay-per-use for AI tools and APIs on QIE, settled in QUSDC.
-
 Payment middleware that lets MCP builders get paid, with an MCP-compatible wallet so AI agents can pay for the tools and services they use. Agents pay per request on QIE using HTTP 402-style payments, in QUSDC, with no manual subscriptions or API keys.
 
 [Live app](https://sluice-psi.vercel.app) · [Facilitator health](https://sluice-facilitator.vercel.app/health) · [Tool server health](https://sluice-tools.vercel.app/health) · [Repository](https://github.com/Shanks-btc/Sluice) · Demo video: coming soon
