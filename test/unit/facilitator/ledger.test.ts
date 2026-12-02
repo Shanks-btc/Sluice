@@ -329,13 +329,32 @@ for (const [name, make] of subjects) {
       expect(await ledger.killSwitchOn()).to.equal(false);
     });
 
-    it("keeps each kind of alert once a day, and takes a refusal", async () => {
+    it("keeps each kind of alert once a day, closes the one kind that can end and no other, and takes a refusal", async () => {
       await ledger.raiseAlert("d1", { at: 1, kind: "kill_switch", message: "on" });
       await ledger.raiseAlert("d1", { at: 2, kind: "kill_switch", message: "still on" });
       await ledger.raiseAlert("d1", { at: 3, kind: "low_balance", message: "low" });
       await ledger.raiseAlert("d2", { at: 4, kind: "kill_switch", message: "on again" });
       expect((await ledger.alerts()).map((a) => [a.at, a.kind])).to.deep.equal([[1, "kill_switch"], [3, "low_balance"], [4, "kill_switch"]]);
       await ledger.recordRefusal({ at: 5, what: "settle", reason: "sluice_kill_switch" });
+
+      // The facilitator's low_balance alerts stayed in this list for good: one is kept for each UTC day on which the balance was found low.
+      // Closing them removes every one of that kind, from every day, and nothing else. The message of one alert quotes the text of another's
+      // kind field, which the Redis ledger finds by text: the quotes in a stored message are escaped, so it is not taken for a low_balance one.
+      await ledger.raiseAlert("d2", { at: 6, kind: "low_balance", message: "low on a second day" });
+      await ledger.raiseAlert("d3", { at: 7, kind: "low_balance", message: "low on a third day" });
+      await ledger.raiseAlert("d4", { at: 8, kind: "low_balance", message: "low on a fourth day" });
+      await ledger.raiseAlert("d4", { at: 9, kind: "holds_qusdc", message: 'it holds QUSDC; the text "kind":"low_balance" is only quoted' });
+      for (const other of ["kill_switch", "holds_qusdc", "budget_50", "budget_exhausted", "store_unavailable", "low_balance ", "LOW_BALANCE", ""]) {
+        expect(await rejection(ledger.clearAlerts("d4", other as never)), JSON.stringify(other)).to.be.instanceOf(LedgerRuleError);
+      }
+      expect((await ledger.alerts()).length, "a refused kind removed nothing").to.equal(7);
+      expect(await ledger.clearAlerts("d4", "low_balance")).to.equal(4);
+      expect((await ledger.alerts()).map((a) => [a.at, a.kind])).to.deep.equal([[1, "kill_switch"], [4, "kill_switch"], [9, "holds_qusdc"]]);
+      expect(await ledger.clearAlerts("d4", "low_balance"), "with none left it removes none").to.equal(0);
+      // Today's mark is let go too, so a balance that falls again today is not left unsaid. Another kind's mark for today is kept.
+      await ledger.raiseAlert("d4", { at: 10, kind: "low_balance", message: "low again after being closed" });
+      await ledger.raiseAlert("d4", { at: 11, kind: "holds_qusdc", message: "a second one on the same day is still not kept" });
+      expect((await ledger.alerts()).map((a) => [a.at, a.kind])).to.deep.equal([[1, "kill_switch"], [4, "kill_switch"], [9, "holds_qusdc"], [10, "low_balance"]]);
     });
 
     it("says when it cannot record, and then refuses to write", async () => {

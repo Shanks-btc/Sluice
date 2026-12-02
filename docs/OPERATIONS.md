@@ -243,6 +243,7 @@ For any incident: say so on the Status page's channel first, then work down the 
 
 1. Send QIE to the relayer's address. `/health` shows `relayerBalanceWei`.
 2. Intents wait in the queue and settle once it can send. Their signatures expire within the hour, so one that waited too long is dropped, and the payer is not charged.
+3. The `low_balance` alert closes itself. It is raised at most once for each UTC day, by a request to `/health` (or to the private metrics path) that finds the balance under the alert level, so four days of low readings leave four entries. The next such request that finds the balance at or above the level removes every `low_balance` entry from `alerts` and lets the alert be raised again if the balance falls again. Nothing of another kind is closed by that, and no route clears an alert by hand: `budget_50`, `budget_exhausted`, `holds_qusdc`, `kill_switch` and `store_unavailable` stay listed until newer alerts push them off the end of the list of 50. A facilitator built before this change keeps the `low_balance` entries; the Status page then shows them as ended, and not as open, when the same `/health` answer shows a balance at or above the alert level it names.
 
 ### Payments are queued and not settling
 
@@ -283,6 +284,34 @@ If the site or a service points at a router that is not the intended one (the St
 | Every month | The kill switch drill; restore the journal backup somewhere else and start a copy against the testnet, to know the backup works |
 | Before a change to a service | A journal backup, then the change, then the five-minute check |
 | After an incident | Write what happened, when, what was done and what changes |
+
+## Limits in detail
+
+The README's [Known limits](../README.md#known-limits) gives each limit in one line. This section holds the operating detail that used to be in the README: the same text, with its dates, moved here whole.
+
+### Hosting capacity
+
+**Current limits: Vercel's Hobby plan, Upstash's free plan and a relayer with a daily cap.** Hobby is for non-commercial use. Together they allow about 50 to 160 paid calls a day. That is an estimate from [stated assumptions](HOSTING-VERCEL.md#the-free-plans-daily-commands-estimated), and it was not measured on the platform. On 2026-12-01 the facilitator reported a daily budget of 0.1 QIE.
+
+### The relayer's balance
+
+On 2026-12-01 the relayer held 0.099 QIE, under its low-balance mark of 0.1. That is a reading of one day. The live number, and whether it is low, are on the [Status page](https://sluice-psi.vercel.app/status), which reads them from the facilitator.
+
+### Host checks
+
+The command is in the README, under [Hosted services](../README.md#hosted-services). It is read-only. On 2026-12-01 at 09:12 UTC it reported 22 passed, 0 failed and 2 warnings, both about the low relayer balance.
+
+| Check | Latest result | Run on (UTC) |
+| --- | --- | --- |
+| `pnpm live:hostcheck` | 22 passed, 0 failed, 2 warnings | 2026-12-01 09:12 |
+
+### Node and Hardhat
+
+Hardhat 2.17 prints a warning on the newest Node versions.
+
+### The testnet
+
+The rehearsal on the QIE testnet [stopped](REHEARSAL-LOG.md): the addresses held no testnet QIE. The README's status table lists the deployment to the testnet as not yet live, and [docs/EVIDENCE.md](EVIDENCE.md) has no testnet row.
 
 ## What this document cannot confirm
 

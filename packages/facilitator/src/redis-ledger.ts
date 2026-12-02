@@ -8,8 +8,8 @@
 // When the database cannot be asked, every method throws StoreError, and the service accepts and sends nothing.
 import { FACILITATOR_KEY_PREFIX, RELEASE_SCRIPT, TOOLS_MARKER_KEY, redisHit } from "@sluice/sdk";
 import type { RedisClient } from "@sluice/sdk";
-import { LedgerRuleError, RELAYER_LOCK, StaleLockError } from "./ledger";
-import type { Budget, InsertResult, Ledger, Limit, Lock, Refusal, StoredAlert } from "./ledger";
+import { LedgerRuleError, RELAYER_LOCK, StaleLockError, assertClearable } from "./ledger";
+import type { Budget, ClearableAlertKind, InsertResult, Ledger, Limit, Lock, Refusal, StoredAlert } from "./ledger";
 import { StoreError } from "./store";
 import type { IntentRecord, Status } from "./store";
 
@@ -196,6 +196,21 @@ redis.call('EXPIRE', KEYS[1], ARGV[4])
 redis.call('LPUSH', KEYS[2], ARGV[2])
 redis.call('LTRIM', KEYS[2], 0, tonumber(ARGV[3]) - 1)
 return 1
+`;
+
+// KEYS: the day's set of kinds raised, the list of alerts. ARGV: kind. Removes every alert of that kind from the list, whatever day it was
+// raised on, lets the kind be raised again today, and gives how many it removed. An entry is a flat JSON object that JSON.stringify wrote,
+// so a quote inside its message is escaped, and the exact text "kind":"<kind>" is found only where the kind field is. No other entry is touched.
+const CLEAR_ALERTS_SCRIPT = `
+local needle = '"kind":"' .. ARGV[1] .. '"'
+local removed = 0
+for _, entry in ipairs(redis.call('LRANGE', KEYS[2], 0, -1)) do
+  if string.find(entry, needle, 1, true) then
+    removed = removed + redis.call('LREM', KEYS[2], 0, entry)
+  end
+end
+redis.call('SREM', KEYS[1], ARGV[1])
+return removed
 `;
 
 // KEYS: the list. ARGV: entry, how many to keep.
@@ -425,6 +440,10 @@ export class RedisLedger implements Ledger {
   async alerts() {
     const found = (await this.command("LRANGE", this.key("alerts"), 0, 49)) as string[];
     return found.map((a) => JSON.parse(a) as StoredAlert).reverse();
+  }
+  async clearAlerts(day: string, kind: ClearableAlertKind) {
+    assertClearable(kind);
+    return Number(await this.script(CLEAR_ALERTS_SCRIPT, [this.key("alerted", day), this.key("alerts")], [kind]));
   }
   async recordRefusal(refusal: Refusal) {
     await this.script(KEEP_SCRIPT, [this.key("refusals")], [JSON.stringify(refusal), 500]);

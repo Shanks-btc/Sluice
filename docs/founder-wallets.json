@@ -1,6 +1,6 @@
 {
-  "version": 2,
-  "updated": "2026-11-26",
+  "version": 3,
+  "updated": "2026-12-02",
   "description": "Wallets that belong to the founder. A payment where one of these is the payer, the payee or the signing key is not counted by `pnpm evidence:summary` or on the web app's evidence page, and a row of docs/EVIDENCE.md whose Who address is listed here is counted as the project's own. Change it only by adding a new history entry with a higher version.",
   "wallets": [
     { "address": "0x539e8616E5D1DD6C5b4F46055242eEF111209b70", "label": "Deployer: sent the mainnet router's deployment, and is the payer and the payee of the settlements in blocks 12119315 and 12119319" },
@@ -8,10 +8,12 @@
     { "address": "0x77804b94128cC803C544B9180B03C09F2482DF36", "label": "Owner: the mainnet router's owner" },
     { "address": "0xd76891452555aE4Df9783889F5bF0d7D0b2146D4", "label": "Fee recipient: the address the mainnet router credits its fee to" },
     { "address": "0xef20188F9AB8E4eAF35E0b65C1386981F5aC039C", "label": "Payer: the paying wallet of the local mainnet run (docs/LOCAL-MAINNET-RUN.md)" },
-    { "address": "0x56fe374A5B45E22040D9EB0bF93D55Fd15B3831E", "label": "Builder (payee): the paid wallet of the local mainnet run (docs/LOCAL-MAINNET-RUN.md)" }
+    { "address": "0x56fe374A5B45E22040D9EB0bF93D55Fd15B3831E", "label": "Builder (payee): the paid wallet of the local mainnet run (docs/LOCAL-MAINNET-RUN.md)" },
+    { "address": "0x15F0c3bDC6bae18c2819483e63F777893561C842", "label": "Spare wallet: the founder's own, which signed the browser-wallet payment of 2026-12-02 in the web app (the founder states it is theirs)" }
   ],
   "history": [
     { "version": 1, "date": "2026-11-19", "note": "Created empty. The founder adds their own wallets, with a label each, and raises the version." },
-    { "version": 2, "date": "2026-11-26", "note": "Added six wallets: the mainnet deployer, relayer, owner and fee recipient, and the payer and the builder of the local mainnet run." }
+    { "version": 2, "date": "2026-11-26", "note": "Added six wallets: the mainnet deployer, relayer, owner and fee recipient, and the payer and the builder of the local mainnet run." },
+    { "version": 3, "date": "2026-12-02", "note": "Added one wallet: the founder's spare wallet, which paid for token_risk_check from a browser wallet in the web app on 2026-12-02 (blocks 12317543 to 12317558). The founder states that it is their own, so a payment it makes is the project's own and is not counted as outside use." }
   ]
 }

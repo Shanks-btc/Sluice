@@ -26,6 +26,9 @@ export type ComponentStatus = {
   deployedBy?: string;
 };
 
+/** The one row of the README's status table that stands for the facilitator, the proxy and the wallet MCP: they are tested on a fork together. */
+const SERVICES_ROW = "Services and agent tools: the paidTool middleware, the facilitator's verify, settle and status, relayed withdrawal and agent authorisation, the payment proxy, the wallet MCP, and the paid-call summary with founder wallets left out";
+
 export const COMPONENTS: readonly ComponentStatus[] = [
   {
     id: "contracts",
@@ -42,7 +45,7 @@ export const COMPONENTS: readonly ComponentStatus[] = [
     name: "Facilitator",
     summary: "Verifies payments, queues them and settles in batches, within hard caps.",
     status: "Tested on a fork",
-    readmeSurfaces: ["Facilitator: verify, settle and status"],
+    readmeSurfaces: [SERVICES_ROW],
     evidenceEvents: ["Settled"],
     testFile: "test/fork/mcp.fork.test.ts",
   },
@@ -51,7 +54,7 @@ export const COMPONENTS: readonly ComponentStatus[] = [
     name: "Proxy",
     summary: "Pays a paid server for an agent, inside the owner's budget.",
     status: "Tested on a fork",
-    readmeSurfaces: ["Payment proxy: paying a paid server inside the owner's budget"],
+    readmeSurfaces: [SERVICES_ROW],
     evidenceEvents: ["Settled", "SessionAuthorized"],
     testFile: "test/fork/mcp.fork.test.ts",
   },
@@ -60,7 +63,7 @@ export const COMPONENTS: readonly ComponentStatus[] = [
     name: "Wallet MCP",
     summary: "Lets an agent read its balance, budget and history. It cannot sign.",
     status: "Tested on a fork",
-    readmeSurfaces: ["Wallet MCP for agents"],
+    readmeSurfaces: [SERVICES_ROW],
     evidenceEvents: ["SessionAuthorized"],
     testFile: "test/fork/mcp.fork.test.ts",
   },

@@ -20,12 +20,26 @@ Payment middleware that lets MCP builders get paid, with an MCP-compatible walle
 | Demo video | [Sluice demo on YouTube](https://www.youtube.com/watch?v=zvELVn8rNxU) |
 | Proof | [/evidence on the live app](https://sluice-psi.vercel.app/evidence) and [docs/EVIDENCE.md](docs/EVIDENCE.md) |
 | Re-check it yourself | `pnpm evidence:check` re-reads every evidence row from QIE's public RPC and needs no keys. It asks the explorer only for the router's source row. |
-| Limits and risks | [SECURITY.md](SECURITY.md) and [/security](https://sluice-psi.vercel.app/security) |
+| Limits and risks | [Known limits](#known-limits), [SECURITY.md](SECURITY.md) and [/security](https://sluice-psi.vercel.app/security) |
 | Prior work | [docs/PRIOR-WORK.md](docs/PRIOR-WORK.md) |
+
+## What is proven
+
+Read from [docs/EVIDENCE.md](docs/EVIDENCE.md). `pnpm evidence:check` read every row back from QIE mainnet on 2026-12-02: 17 rows, 17 passed.
+
+- **17 verified mainnet rows, on 12 transactions.** Each links to the explorer and carries the command that checks it again.
+- **The router's deposit, settle, batch settle, withdraw and refund each have a mainnet row.** So does a start with no QIE, where the facilitator sends the gas.
+- **All three example tools have a settled payment:** `dex_quote` (0.002 QUSDC), `contract_lookup` (0.005) and `token_risk_check` (0.010).
+- **A `dex_quote` call of 2026-11-30, made through the hosted facilitator and tool server, settled on mainnet:** [the transaction](https://mainnet.qie.digital/tx/0x084cb6fc8ae736edaca183bdbaa1917335e4de63b0d67ab5950229efb83b6873). The row shows the settlement, and [docs/HOSTED-PAID-CALL.md](docs/HOSTED-PAID-CALL.md) shows how the call was made.
+- **A real wallet paid in the web app on 2026-12-02:** the founder's own spare wallet, one `token_risk_check` payment of 0.01 QUSDC. Its [deposit](https://mainnet.qie.digital/tx/0xc6e610919ef802092b2bdc3580a63700a319484fe7f82a3b6bd38f6d8202d910) and [settlement](https://mainnet.qie.digital/tx/0x094f94b1656da98c5224dceffb6a7de9a69083d5c366c16d5ac565cdd52ad50c) are on mainnet.
+- **The router's source is verified on the explorer.** The row of 2026-11-23 links to [its page](https://mainnet.qie.digital/address/0xf6F4C1Cc954B1798d134750438ada58768978716?tab=contract).
+
+All of these rows are about the project's own wallets: see [Known limits](#known-limits).
 
 ## Contents
 
 - [For judges](#for-judges)
+- [What is proven](#what-is-proven)
 - [Try it in 2 minutes](#try-it-in-2-minutes)
 - [The problem](#the-problem)
 - [What Sluice does](#what-sluice-does)
@@ -39,6 +53,7 @@ Payment middleware that lets MCP builders get paid, with an MCP-compatible walle
 - [Quick start](#quick-start)
 - [Environment variables](#environment-variables)
 - [Repository layout](#repository-layout)
+- [Known limits](#known-limits)
 - [Roadmap](#roadmap)
 - [Built at QIE Hackathon 3.0](#built-at-qie-hackathon-30)
 
@@ -53,7 +68,7 @@ Payment middleware that lets MCP builders get paid, with an MCP-compatible walle
 | 5 | Choose a tool and press "Review payment". | The price, who is paid, and what you will sign. |
 | 6 | Confirm and sign one message. | The tool's answer, then the settlement with an explorer link. |
 
-Steps 4 to 6 use real QUSDC. No real wallet has been tried with these pages yet: see [Current status](#current-status).
+Steps 4 to 6 use real QUSDC. One real wallet has been tried with these pages, the founder's own spare wallet, for one 0.01 QUSDC `token_risk_check` payment on 2026-12-02: see [Current status](#current-status).
 
 On your own computer, in one line:
 
@@ -320,7 +335,7 @@ Settlement moves balances inside the router. QUSDC leaves it on a refund or a wi
 - **No daily cap per agent key.** Daily caps belong to the facilitator.
 - **No open allowance.** The web app and the SDK approve exactly the deposit.
 - **Leave any time.** Refunds and withdrawals have no delay and need no approval.
-- One power sits outside Sluice: see the QUSDC row under [Safety and tests](#safety-and-tests). More in [SECURITY.md](SECURITY.md).
+- One power sits outside Sluice: see the QUSDC row under [Known limits](#known-limits). More in [SECURITY.md](SECURITY.md).
 
 ![The wallet page, where agent keys and their limits are managed](docs/images/wallet.png)
 
@@ -344,39 +359,24 @@ Explorer pages: [PaymentRouter](https://mainnet.qie.digital/address/0xf6F4C1Cc95
 
 ## Current status
 
-A surface is marked Live when [docs/EVIDENCE.md](docs/EVIDENCE.md) holds a verified mainnet row for each claim named beside it. Live means those transactions happened, between the project's own wallets, and nothing more. Tested on a fork means a test ran it against a local copy of QIE mainnet.
+Live: has a verified mainnet transaction. Tested on a fork: covered by tests against a copy of QIE mainnet.
 
 | Surface | Status | Evidence |
 | --- | --- | --- |
-| Mainnet evidence: 14 verified rows, all from the project's own wallets | Live | `docs/EVIDENCE.md`: `deploy`, `verify-link`, `deposit`, `relayed-start`, `paid-call-settlement`, `settle-batch`, `withdraw`, `refund` |
+| Mainnet evidence: 17 verified rows, all from the project's own wallets | Live | `docs/EVIDENCE.md`: `deploy`, `verify-link`, `deposit`, `relayed-start`, `paid-call-settlement`, `settle-batch`, `withdraw`, `refund` |
 | PaymentRouter: deposit, settle, batch settle, withdraw, refund | Live | `docs/EVIDENCE.md`: `deposit`, `paid-call-settlement`, `settle-batch`, `withdraw`, `refund` |
 | Start with QUSDC and no QIE | Live | `docs/EVIDENCE.md`: `relayed-start` |
-| PaymentRouter: the fee and changing it | Tested on a fork | `test/fork/qusdc.fork.test.ts` |
-| Withdraw and refund by signature, with no QIE | Tested on a fork | `test/fork/qusdc.fork.test.ts` |
-| AgentVault: session keys and revoke | Tested on a fork | `test/fork/qusdc.fork.test.ts` |
-| paidTool middleware in the SDK | Tested on a fork | `test/fork/mcp.fork.test.ts` |
-| Facilitator: verify, settle and status | Tested on a fork | `test/fork/mcp.fork.test.ts` |
-| Relayed withdrawal and agent authorisation | Tested on a fork | `test/fork/mcp.fork.test.ts` |
-| Payment proxy: paying a paid server inside the owner's budget | Tested on a fork | `test/fork/mcp.fork.test.ts` |
-| Wallet MCP for agents | Tested on a fork | `test/fork/mcp.fork.test.ts` |
+| Web app: a real payment signed by your own wallet: one wallet, one tool (`token_risk_check`), 0.01 QUSDC, the founder's own spare wallet, 2026-12-02 | Live | `docs/EVIDENCE.md`: `deposit`, `paid-call-settlement`, `settle-batch` |
+| Contracts: the fee and changing it, withdraw and refund by signature with no QIE, agent session keys and revoke | Tested on a fork | `test/fork/qusdc.fork.test.ts` |
+| Services and agent tools: the paidTool middleware, the facilitator's verify, settle and status, relayed withdrawal and agent authorisation, the payment proxy, the wallet MCP, and the paid-call summary with founder wallets left out | Tested on a fork | `test/fork/mcp.fork.test.ts` |
 | Example paid tools | Tested on a fork | `test/fork/tools.fork.test.ts` |
-| Paid-call summary with founder wallets left out | Tested on a fork | `test/fork/mcp.fork.test.ts` |
-| Evidence checker | Tested on a fork | `test/fork/live.fork.test.ts` |
-| Deploy and smoke scripts | Tested on a fork | `test/fork/live.fork.test.ts` |
+| Evidence checker, and the deploy and smoke scripts | Tested on a fork | `test/fork/live.fork.test.ts` |
 | Web app: builder and payer read paths, deposit, withdraw and agent keys, with the real QUSDC | Tested on a fork | `test/fork/web.fork.test.ts` |
-| Web app: a real payment signed by your own wallet | Not yet live | — |
 | Use from Claude Code and Cursor | Not yet live | — |
 | Deployment to QIE testnet | Not yet live | — |
 | QIE ID names | Not yet live | — |
 
-| Limit | Today |
-| --- | --- |
-| Paid calls by anyone outside the project | None |
-| A real wallet signing in the web app | Not tried. Browser tests use a stand-in wallet on a local chain. |
-| Real MCP clients | Not tried |
-| Outside security review | None |
-| Relayer balance on 2026-12-01 | 0.099 QIE, under its low-balance mark of 0.1 |
-| Hosting | Free plans, with a small daily capacity (below) |
+The limits that belong with these rows are in [Known limits](#known-limits).
 
 ![The evidence page, with the counts and the recorded mainnet rows](docs/images/evidence.png)
 
@@ -384,9 +384,9 @@ A surface is marked Live when [docs/EVIDENCE.md](docs/EVIDENCE.md) holds a verif
 
 ### What the mainnet rows show
 
-Verified rows in docs/EVIDENCE.md: mainnet 14. All of it is founder-run. The [founder list](docs/founder-wallets.json) is the list of the project's wallets. The list is at version 2 and holds 6 wallets. Of the mainnet rows, 14 are about wallets on that list, so none counts as use by anyone else.
+Verified rows in docs/EVIDENCE.md: mainnet 17. All of it is founder-run. The [founder list](docs/founder-wallets.json) is the list of the project's wallets. The list is at version 3 and holds 7 wallets. Of the mainnet rows, 17 are about wallets on that list, so none counts as use by anyone else.
 
-The rows are for the deployment, the router's source, a deposit, a start with no QIE, four paid-call settlements and the batches of three of them, two withdrawals and a refund. They are all about the project's own wallets.
+The rows are for the deployment, the router's source, two deposits, a start with no QIE, five paid-call settlements and the batches of four of them, two withdrawals and a refund. They are all about the project's own wallets.
 
 | What happened | Date | QUSDC | Claim |
 | --- | --- | --- | --- |
@@ -397,14 +397,17 @@ The rows are for the deployment, the router's source, a deposit, a start with no
 | The builder withdrew | 2026-11-26 | 0.016830 | `withdraw` |
 | The payer was refunded | 2026-11-26 | 0.003000 | `refund` |
 | A `dex_quote` call settled through the hosted services | 2026-11-30 | 0.002 | `paid-call-settlement` |
+| A `token_risk_check` payment from the founder's own spare wallet, through the web app | 2026-12-02 | 0.010 | `deposit`, `paid-call-settlement`, `settle-batch` |
 
-`pnpm evidence:summary`, run on 2026-12-01, found 6 settlement events, each with a founder wallet. It counted 0 outside paid calls, 0 distinct outside payers and 0 distinct outside builders.
+`pnpm evidence:summary`, run on 2026-12-02, found 7 settlement events, each with a founder wallet. It counted 0 outside paid calls, 0 distinct outside payers and 0 distinct outside builders.
 
-**Note on the counts.** The summary found 6 settlement events and the file holds 4 `paid-call-settlement` rows, because the summary counts every settlement event on the router and the file holds only the rows the recorder has verified and added. The two events with no row are of 2026-11-23, at blocks 12119315 and 12119319: one signed by the payer and one by another key, both sent from the payer's own address, which the explorer shows. A `paid-call-settlement` row is for a payment that someone other than its payer, payee and signer submitted. The pattern matches the smoke run in `scripts/live/smoke.ts`, and the go-live guide records only that run's deposit and withdrawal.
+**Note on the counts.** The summary found 7 settlement events and the file holds 5 `paid-call-settlement` rows, because the summary counts every settlement event on the router and the file holds only the rows the recorder has verified and added. The two events with no row are of 2026-11-23, at blocks 12119315 and 12119319: one signed by the payer and one by another key, both sent from the payer's own address, which the explorer shows. A `paid-call-settlement` row is for a payment that someone other than its payer, payee and signer submitted. The pattern matches the smoke run in `scripts/live/smoke.ts`, and the go-live guide records only that run's deposit and withdrawal.
 
-**The call of 2026-11-30** is the latest, and it went through the hosted services: [`0x084cb6fc8ae736edaca183bdbaa1917335e4de63b0d67ab5950229efb83b6873`](https://mainnet.qie.digital/tx/0x084cb6fc8ae736edaca183bdbaa1917335e4de63b0d67ab5950229efb83b6873). It was between founder wallets, so outside payers are still 0. Its `paid-call-settlement` row of 2026-11-30 shows that the payment settled. The tool's response was shown by the client in that run. The file does not hold that response, and no row shows which server took the call. It holds no `settle-batch` row for this transaction.
+**The call of 2026-11-30** went through the hosted services: [`0x084cb6fc8ae736edaca183bdbaa1917335e4de63b0d67ab5950229efb83b6873`](https://mainnet.qie.digital/tx/0x084cb6fc8ae736edaca183bdbaa1917335e4de63b0d67ab5950229efb83b6873). It was between founder wallets, so outside payers are still 0. Its `paid-call-settlement` row of 2026-11-30 shows that the payment settled. The tool's response was shown by the client in that run. The file does not hold that response, and no row shows which server took the call. It holds no `settle-batch` row for this transaction.
 
 The explorer's page for [that transaction](https://mainnet.qie.digital/tx/0x084cb6fc8ae736edaca183bdbaa1917335e4de63b0d67ab5950229efb83b6873) is the source that it settled: it shows success in block 12282250, for a `batchSettle` call sent by the relayer. The file records the settlement, not which server handled it.
+
+**The payment of 2026-12-02** came from the founder's own spare wallet, [`0x15F0c3bDC6bae18c2819483e63F777893561C842`](https://mainnet.qie.digital/address/0x15F0c3bDC6bae18c2819483e63F777893561C842), which the founder states is theirs and which is on the founder list. The founder reports that it paid for `token_risk_check` through the web app's demo, in its Real payment tab, signing with a browser wallet. The file holds the wallet's deposit of 0.010000 QUSDC in block 12317546 ([`0xc6e610919ef802092b2bdc3580a63700a319484fe7f82a3b6bd38f6d8202d910`](https://mainnet.qie.digital/tx/0xc6e610919ef802092b2bdc3580a63700a319484fe7f82a3b6bd38f6d8202d910)) and the settlement of the payment in block 12317558 ([`0x094f94b1656da98c5224dceffb6a7de9a69083d5c366c16d5ac565cdd52ad50c`](https://mainnet.qie.digital/tx/0x094f94b1656da98c5224dceffb6a7de9a69083d5c366c16d5ac565cdd52ad50c)): 0.010000 QUSDC to `0x56fe374A5B45E22040D9EB0bF93D55Fd15B3831E`, of which 0.000100 QUSDC was the fee. Its `paid-call-settlement` row and its `settle-batch` row show that the payment settled, in a batch of one that a third party submitted. They do not show which program signed it, so that it was a browser wallet is the founder's word, and they do not show that the tool ran. It is one wallet, one tool and one payment, and it is the project's own, so outside payers are still 0.
 
 ### Hosted services
 
@@ -422,9 +425,7 @@ Check the two services yourself, and that they let the web app read their answer
 pnpm live:hostcheck --facilitator https://sluice-facilitator.vercel.app --tools https://sluice-tools.vercel.app --origin https://sluice-psi.vercel.app --router 0xf6F4C1Cc954B1798d134750438ada58768978716
 ```
 
-On 2026-12-01 at 09:12 UTC it reported 22 passed, 0 failed and 2 warnings, both about the low relayer balance.
-
-**Current limits: Vercel's Hobby plan, Upstash's free plan and a relayer with a daily cap.** Hobby is for non-commercial use. Together they allow about 50 to 160 paid calls a day. That is an estimate from [stated assumptions](docs/HOSTING-VERCEL.md#the-free-plans-daily-commands-estimated), and it was not measured on the platform. On 2026-12-01 the facilitator reported a daily budget of 0.1 QIE.
+The latest host-check result, and the capacity of the free plans these services run on: [docs/OPERATIONS.md](docs/OPERATIONS.md#limits-in-detail).
 
 ## Safety and tests
 
@@ -442,21 +443,18 @@ On 2026-12-01 at 09:12 UTC it reported 22 passed, 0 failed and 2 warnings, both 
 | `pnpm test` | 2107 passed, 0 failed | 2026-12-01 09:56 |
 | `pnpm test:fork` | 48 passed, 0 failed | 2026-12-01 09:09 |
 | `pnpm web:e2e` (browser, local chain) | 122 passed, 0 failed | 2026-12-01 09:44 |
-| `pnpm evidence:check` | 14 rows: 14 passed, 0 failed, 0 skipped | 2026-12-01 09:09 |
-| `pnpm live:hostcheck` | 22 passed, 0 failed, 2 warnings | 2026-12-01 09:12 |
+| `pnpm evidence:check` | 17 rows: 17 passed, 0 failed, 0 skipped | 2026-12-02 15:48 |
+| `pnpm evidence:summary` | 7 settlement events, all from the project's own wallets: 0 outside paid calls, 0 outside payers, 0 outside builders | 2026-12-02 |
 | `pnpm live:vaultcheck` | The vault's code matches this repository's build | 2026-12-01 09:12 |
 | Router `solvency()` | Held and owed are equal: 0.003670 QUSDC | 2026-12-01 |
 
-| Risk | What to know | Read |
-| --- | --- | --- |
-| QUSDC admin burn power | QUSDC's admin can give itself the right to burn any holder's QUSDC, the router's included. Keep balances small. | [SECURITY.md](SECURITY.md#known-risks), [/security](https://sluice-psi.vercel.app/security) |
-| No outside security review | Nobody outside the project has reviewed the contracts or services. They cannot be changed. | [SECURITY.md](SECURITY.md), [/security](https://sluice-psi.vercel.app/security) |
+The host check's dated result is in [docs/OPERATIONS.md](docs/OPERATIONS.md#limits-in-detail). The burn power of QUSDC's admin and the lack of an outside review are in [Known limits](#known-limits).
 
 What the tests cover, and the mutation checks: [docs/TESTING.md](docs/TESTING.md).
 
 ## Quick start
 
-You need Node 20 or later and pnpm 11. Hardhat 2.17 prints a warning on the newest Node versions.
+You need Node 20 or later and pnpm 11. A Hardhat warning on the newest Node versions is noted in [docs/OPERATIONS.md](docs/OPERATIONS.md#node-and-hardhat).
 
 ```bash
 pnpm install
@@ -623,15 +621,31 @@ package.json              scripts and pinned versions
 
 Every file: [docs/LAYOUT.md](docs/LAYOUT.md).
 
+## Known limits
+
+Every limit is here, in one line. The detail behind the hosting, the relayer, the testnet and the Node warning is in [docs/OPERATIONS.md](docs/OPERATIONS.md#limits-in-detail).
+
+| Limit | What it means | Read more |
+| --- | --- | --- |
+| No outside users yet | Every mainnet row is about the project's own wallets: 0 outside paid calls, 0 outside payers and 0 outside builders (`pnpm evidence:summary`, 2026-12-02). | [What the mainnet rows show](#what-the-mainnet-rows-show), [docs/EVIDENCE.md](docs/EVIDENCE.md) |
+| Real MCP clients | The proxy and the wallet MCP have run under a scripted client. The Claude Code and Cursor setups are written and have not been run in either. | [docs/REAL-CLIENT-TEST.md](docs/REAL-CLIENT-TEST.md) |
+| A real wallet signing in the web app | Tried once: one wallet, one tool (`token_risk_check`), 0.01 QUSDC, the founder's own spare wallet, 2026-12-02. Browser tests use a stand-in wallet on a local chain. | [docs/RISKS.md](docs/RISKS.md#7-what-was-not-tested) |
+| No outside security review | Nobody outside the project has reviewed the contracts or services. They cannot be changed. | [SECURITY.md](SECURITY.md), [/security](https://sluice-psi.vercel.app/security) |
+| QUSDC admin burn power | QUSDC's admin can give itself the right to burn any holder's QUSDC, the router's included. Keep balances small. | [SECURITY.md](SECURITY.md#known-risks), [/security](https://sluice-psi.vercel.app/security) |
+| Free-plan hosting | The hosted services run on free plans, with a small daily capacity: about 50 to 160 paid calls a day, an estimate that was not measured on the platform. | [docs/OPERATIONS.md](docs/OPERATIONS.md#hosting-capacity) |
+| Relayer balance | The relayer's QIE changes by the day. Read it live on the Status page, which also says whether it is low. | [/status](https://sluice-psi.vercel.app/status), [docs/OPERATIONS.md](docs/OPERATIONS.md#the-relayers-balance) |
+| Two settlement events without rows | The summary found 7 settlement events and the file holds 5 `paid-call-settlement` rows. The two with no row are of 2026-11-23, blocks 12119315 and 12119319. | [Note on the counts](#what-the-mainnet-rows-show) |
+| No testnet deployment | The testnet rehearsal stopped because the addresses held no testnet QIE, and docs/EVIDENCE.md has no testnet row. | [docs/REHEARSAL-LOG.md](docs/REHEARSAL-LOG.md), [docs/OPERATIONS.md](docs/OPERATIONS.md#the-testnet) |
+| Node and Hardhat | Hardhat 2.17 prints a warning on the newest Node versions. | [docs/OPERATIONS.md](docs/OPERATIONS.md#node-and-hardhat) |
+
 ## Roadmap
 
 These are open items the documents already name. None has a date.
 
 | Item | Where it stands |
 | --- | --- |
-| Try the proxy in Claude Code and Cursor | The [test kit](docs/REAL-CLIENT-TEST.md) is written. Not run in either. |
-| Rehearse on the QIE testnet | [Stopped](docs/REHEARSAL-LOG.md): the addresses held no testnet QIE. |
-| Sign in the web app with a real wallet | [Not tested](docs/RISKS.md#7-what-was-not-tested). |
+| Try the proxy in Claude Code and Cursor | The [test kit](docs/REAL-CLIENT-TEST.md) is written. The gap is in [Known limits](#known-limits). |
+| Sign in the web app with a real wallet | Done once: one wallet, one tool (`token_risk_check`), 0.01 QUSDC, the founder's own spare wallet, 2026-12-02 ([rows](docs/EVIDENCE.md)). Other wallets and flows: [not tested](docs/RISKS.md#7-what-was-not-tested). |
 | Have people outside the project try it | Guides for [builders](docs/TRY-IT-BUILDER.md) and [agent owners](docs/TRY-IT-AGENT.md). |
 | Show `.qie` names | Needs a documented on-chain read. |
 | Give each hosted service its own database | Named for when there is a [paid plan](docs/RISKS.md#9-hosting-the-facilitator-and-the-tool-server). |

@@ -33,6 +33,19 @@ export type Refusal = { at: number; what: string; reason: string; payer?: string
 
 export type StoredAlert = { at: number; kind: string; message: string };
 
+/**
+ * The kinds of alert that report a condition which can end, and so can be closed once it has. Only the relayer's low balance is one:
+ * its alert says the balance is under the alert level, and a later reading at or above the level ends that. Every other kind (the
+ * budget, QUSDC on the relayer, the kill switch, the store) is not closed by anything in this program.
+ */
+export type ClearableAlertKind = "low_balance";
+const CLEARABLE: ReadonlySet<string> = new Set<ClearableAlertKind>(["low_balance"]);
+
+/** Refuses any other kind, whatever the types said: a ledger never removes an alert it was not meant to. */
+export function assertClearable(kind: string): asserts kind is ClearableAlertKind {
+  if (!CLEARABLE.has(kind)) throw new LedgerRuleError(`an alert of kind ${kind.slice(0, 40)} is never cleared`);
+}
+
 /** A lock that expires. Its token is the fence: it grows with every taking, and a write names the token it holds. */
 export interface Lock {
   readonly token: string;
@@ -108,6 +121,11 @@ export interface Ledger {
   hit(key: string, max: number, windowMs: number): Promise<LimitResult>;
   raiseAlert(day: string, alert: StoredAlert): Promise<void>;
   alerts(): Promise<StoredAlert[]>;
+  /**
+   * Removes every stored alert of one clearable kind, whatever day it was raised on, and lets that kind be raised again today. Gives how
+   * many it removed. Any other kind is refused. It never touches an alert of another kind.
+   */
+  clearAlerts(day: string, kind: ClearableAlertKind): Promise<number>;
   recordRefusal(refusal: Refusal): Promise<void>;
   close(): void;
 }
@@ -304,6 +322,18 @@ export class LocalLedger implements Ledger {
   }
   async alerts() {
     return [...this.raised];
+  }
+  async clearAlerts(day: string, kind: ClearableAlertKind) {
+    assertClearable(kind);
+    let removed = 0;
+    for (let i = this.raised.length - 1; i >= 0; i--) {
+      if (this.raised[i]?.kind === kind) {
+        this.raised.splice(i, 1);
+        removed += 1;
+      }
+    }
+    this.raisedKeys.delete(`${day}:${kind}`);
+    return removed;
   }
   async recordRefusal(refusal: Refusal) {
     this.refused.push(refusal);

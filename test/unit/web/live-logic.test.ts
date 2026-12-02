@@ -993,6 +993,19 @@ describe("Live pages: the status page", () => {
     expect(readFacilitatorHealth({ ...FAC_OK, chainId: 1983 }, { chainId: CHAIN, router: ROUTER }, NOW)).to.deep.include({ chainMatches: false });
     expect(readFacilitatorHealth({ ...FAC_OK, router: getAddress(`0x${"99".repeat(20)}`) }, { chainId: CHAIN, router: ROUTER }, NOW)).to.deep.include({ routerMatches: false });
     for (const junk of [null, "x", {}, { ok: "yes", chainId: 1 }, { ok: true }]) expect(readFacilitatorHealth(junk, { chainId: CHAIN, router: ROUTER }, NOW)).to.deep.include({ reachable: false });
+
+    // low_balance alerts that the facilitator still lists, once its balance is back above its alert level: they have ended, and are not open.
+    // That is read from the same answer's figures. With the balance low, under the level, or either figure missing, every alert stays open.
+    const listed = [{ kind: "low_balance", message: "x" }, { kind: "low_balance", message: "y" }, { kind: "holds_qusdc", message: "z" }];
+    const back = { ...FAC_OK, relayerBalanceWei: "898900000000000000", lowBalanceThresholdWei: "100000000000000000", alerts: listed };
+    const read = (over: object) => up(readFacilitatorHealth({ ...back, ...over }, { chainId: CHAIN, router: ROUTER }, NOW));
+    expect(read({})).to.deep.include({ alerts: ["holds_qusdc"], resolvedAlerts: ["low_balance", "low_balance"], lowBalanceThresholdWei: "100000000000000000" });
+    expect(read({ relayerBalanceWei: "100000000000000000" }).alerts, "exactly at the level").to.deep.equal(["holds_qusdc"]);
+    for (const [why, over] of [["it says it is low", { lowBalance: true }], ["under the level", { relayerBalanceWei: "99999999999999999" }], ["no level", { lowBalanceThresholdWei: undefined }], ["no balance", { relayerBalanceWei: undefined }], ["a level that is not a number", { lowBalanceThresholdWei: "x" }]] as const) {
+      const s = read(over);
+      expect(s.alerts, why).to.deep.equal(["low_balance", "low_balance", "holds_qusdc"]);
+      expect(s.resolvedAlerts, why).to.equal(undefined);
+    }
   });
 
   it("says working when everything is as it should be, and lists what is wrong when it is not", async () => {
@@ -1014,6 +1027,16 @@ describe("Live pages: the status page", () => {
     expect((await withFac({ ok: false })).problems.join(" ")).to.match(/reports itself unwell/);
     expect((await withFac({ chainId: 1983 })).problems.join(" ")).to.match(/different chain/);
     expect((await withFac({ router: getAddress(`0x${"99".repeat(20)}`) })).problems.join(" ")).to.match(/different router/);
+    // Four low_balance alerts left listed after the balance is back above the alert level are not open problems, so the page says working.
+    // A real problem beside them is still one, and a balance that is still low is still said to be low, with its alerts counted.
+    const ended = { relayerBalanceWei: "898900000000000000", lowBalanceThresholdWei: "100000000000000000", alerts: ["low_balance", "low_balance", "low_balance", "low_balance"] };
+    expect(await withFac(ended)).to.deep.include({ overall: "operational", problems: [] });
+    const real = await withFac({ ...ended, alerts: [...ended.alerts, "holds_qusdc"] });
+    expect(real.overall).to.equal("degraded");
+    expect(real.problems.join(" ")).to.match(/1 open alert\b/);
+    expect((await withFac({ ...ended, killSwitch: true })).problems.join(" ")).to.match(/kill switch is on/);
+    const stillLow = await withFac({ ...ended, lowBalance: true, relayerBalanceWei: "50000000000000000" });
+    expect(stillLow.problems.join(" ")).to.match(/balance is low/).and.to.match(/4 open alerts/);
     const s = await withFac({ killSwitch: true });
     expect(s.overall).to.equal("degraded");
   });

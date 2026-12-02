@@ -79,9 +79,9 @@ describe("Summary: the founder list", () => {
     expect(published.updated).to.equal(published.history.at(-1)!.date);
   });
 
-  it("holds the six wallets of the mainnet deployment and the local mainnet run, each with a label that says what it is", () => {
+  it("holds the six wallets of the mainnet deployment and the local mainnet run, and the founder's spare wallet, each with a label that says what it is", () => {
     const published = parseFounderList(publishedRaw());
-    expect(published.version).to.equal(2);
+    expect(published.version).to.equal(3);
     expect(Object.fromEntries(published.wallets.map((w) => [w.address, w.label.split(":")[0]]))).to.deep.equal({
       "0x539e8616E5D1DD6C5b4F46055242eEF111209b70": "Deployer",
       "0x0A021bC732325C57E0cC838E4111A861b84fFEB1": "Relayer",
@@ -89,7 +89,18 @@ describe("Summary: the founder list", () => {
       "0xd76891452555aE4Df9783889F5bF0d7D0b2146D4": "Fee recipient",
       "0xef20188F9AB8E4eAF35E0b65C1386981F5aC039C": "Payer",
       "0x56fe374A5B45E22040D9EB0bF93D55Fd15B3831E": "Builder (payee)",
+      "0x15F0c3bDC6bae18c2819483e63F777893561C842": "Spare wallet",
     });
+    // Version 3 added the spare wallet, on the day of the payment it made, and says why. The wallet is the payer of the rows that payment
+    // left in the evidence file, so the list leaves that payment out of the counts of use by anyone else.
+    const added = published.history.find((h) => h.version === 3)!;
+    expect(added.date).to.equal("2026-12-02");
+    expect(added.note).to.contain("spare wallet").and.to.contain("token_risk_check").and.to.contain("states that it is their own");
+    const spare = "0x15F0c3bDC6bae18c2819483e63F777893561C842".toLowerCase();
+    const spareRows = parseEvidenceStrict(repo("docs/EVIDENCE.md")).filter((r) => r.network === "mainnet" && r.who.toLowerCase() === spare);
+    expect(spareRows.map((r) => r.claim)).to.have.members(["deposit", "paid-call-settlement (tool token_risk_check)", "settle-batch"]);
+    expect(founderAddresses(published).has(spare)).to.equal(true);
+    expect(summarize([event("0x15F0c3bDC6bae18c2819483e63F777893561C842", "0x56fe374A5B45E22040D9EB0bF93D55Fd15B3831E", 10_000n)], published)).to.include({ excluded: 1, paidCalls: 0, distinctPayers: 0, distinctBuilders: 0 });
     // The addresses are the ones the repository's own records name for those roles.
     const guide = repo("docs/LOCAL-MAINNET-RUN.md");
     expect(guide).to.contain("| Payer | `0xef20188F9AB8E4eAF35E0b65C1386981F5aC039C`");
@@ -131,7 +142,7 @@ describe("Summary: the founder list", () => {
     const lines: string[] = [];
     expect(await main({}, (l) => lines.push(l))).to.equal(0);
     const out = lines.join("\n");
-    expect(out).to.contain("founder list version 2");
+    expect(out).to.contain(`founder list version ${parseFounderList(publishedRaw()).version}`);
     // Worked out from the file as it is today, so a row recorded later changes the expectation with it.
     const counted = countByClaim(parseEvidenceStrict(repo("docs/EVIDENCE.md")), founderAddresses(parseFounderList(publishedRaw())));
     expect(counted.reduce((n, c) => n + c.excluded, 0), "the list leaves at least the deployment's rows out").to.be.at.least(4);

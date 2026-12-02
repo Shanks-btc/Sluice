@@ -286,6 +286,16 @@ describe("Web: reading a facilitator", () => {
     expect(parseHealth({ ok: false })).to.equal(undefined);
     expect(parseHealth("x")).to.equal(undefined);
     expect(parseHealth(null)).to.equal(undefined);
+
+    // A low_balance alert that the facilitator still lists once its balance is back above its alert level is over, and is not shown as an
+    // alert. Any other kind is. With the balance low, under the level, or either figure missing, nothing is set aside.
+    const listed = [{ kind: "low_balance", message: "low" }, { kind: "holds_qusdc", message: "has QUSDC" }, "low_balance"];
+    const shown = (over: object) => parseHealth({ ok: true, relayerBalanceWei: "898900000000000000", lowBalanceThresholdWei: "100000000000000000", lowBalance: false, alerts: listed, ...over })?.alerts;
+    expect(shown({})).to.deep.equal(["has QUSDC"]);
+    expect(shown({ relayerBalanceWei: "100000000000000000" }), "exactly at the level").to.deep.equal(["has QUSDC"]);
+    for (const [why, over] of [["the facilitator says it is low", { lowBalance: true }], ["it says nothing of it", { lowBalance: undefined }], ["under the level", { relayerBalanceWei: "99999999999999999" }], ["no level", { lowBalanceThresholdWei: undefined }], ["no balance", { relayerBalanceWei: undefined }]] as const) {
+      expect(shown(over), why).to.deep.equal(["low", "has QUSDC", "low_balance"]);
+    }
   });
 
   it("reads a status, and refuses an unknown state or an error body", () => {

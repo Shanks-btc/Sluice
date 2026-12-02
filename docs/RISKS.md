@@ -102,16 +102,19 @@ Read-only queries to `https://rpc1mainnet.qie.digital/` at blocks 11,996,097 to 
 ## 7. What was not tested
 
 - Anything on QIE mainnet beyond what the rows of `docs/EVIDENCE.md` show, and anything on the testnet. All of those rows
-  are founder-run. Among them: a start with no QIE (the payer held 0 QIE before the relayer's top-up of QIE); four paid
+  are founder-run. Among them: a start with no QIE (the payer held 0 QIE before the relayer's top-up of QIE); five paid
   calls settled, 0.002 QUSDC for `dex_quote`, 0.005 for `contract_lookup` and 0.010 for `token_risk_check` on 2026-11-26,
-  and 0.002 for `dex_quote` again on 2026-11-30; the builder's withdrawal of 0.016830 QUSDC; and the payer's refund of
+  0.002 for `dex_quote` again on 2026-11-30, and 0.010 for `token_risk_check` on 2026-12-02, paid from the founder's own
+  spare wallet through the web app; the builder's withdrawal of 0.016830 QUSDC; and the payer's refund of
   0.003 QUSDC. Each shows that it happened on that day. None shows how often it works, how it behaves under load, or that it
   works for anyone else. No row records a session being authorised or revoked, or which server took a call, and there is no
   testnet row.
 - Use by anyone outside the project. Every wallet in the mainnet rows is on the founder list, and `pnpm evidence:summary`
-  counted 0 paid calls, 0 distinct payers and 0 distinct builders from outside it on 2026-11-30.
-- Signing with a real wallet (QIE Wallet or MetaMask). The web app's browser tests use a mock wallet that signs with
-  throwaway keys, and no row says which program signed a transaction. Whether a real wallet can sign a transaction without
+  counted 0 paid calls, 0 distinct payers and 0 distinct builders from outside it on 2026-12-02.
+- Signing with a real wallet (QIE Wallet or MetaMask) beyond one payment. The web app's browser tests use a mock wallet
+  that signs with throwaway keys. On 2026-12-02 the founder's own spare wallet signed one payment in the web app, for
+  `token_risk_check` (0.010 QUSDC), and its deposit and settlement are rows of `docs/EVIDENCE.md`. No row says which program
+  signed a transaction, so which wallet it was is the founder's word. Whether a real wallet can sign a transaction without
   sending it, which a start with no QIE from the web app needs, is unknown.
 - How the real network orders, delays or drops transactions.
 - A very large batch against the real per-transaction gas limit.
@@ -124,7 +127,7 @@ Read-only queries to `https://rpc1mainnet.qie.digital/` at blocks 11,996,097 to 
   an MCP client, the proxy or the wallet MCP made a call, or that a tool ran.
 - A facilitator run by anyone else, a public relayer under load, and the real network's behaviour with the relayer's transactions
   (ordering, delay, replacement). The facilitator was tested against a local chain and a local fork. The founder-run mainnet
-  rows, a start with no QIE and four settlements submitted by someone other than the payer, the payee and the signer, say
+  rows, a start with no QIE and five settlements submitted by someone other than the payer, the payee and the signer, say
   nothing about any of these.
 - The Claude and OpenAI directories and any other place a paid server might be listed. Nothing was listed anywhere.
 - Resolving `.qie` names. No documented on-chain read for QIE ID names was found, so nothing resolves them.

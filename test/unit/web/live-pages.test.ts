@@ -254,6 +254,16 @@ describe("Live pages: the status page", () => {
       expect(textOf(h(StatusView, { status: mixed }))).to.contain("Working with problems").and.to.not.contain("Top-up pending");
     }
     expect(onlyRelayerLow(base({ overall: "degraded", problems, facilitator: low, tools: { configured: true, reachable: false, reason: "x" } }))).to.equal(false);
+
+    // Alerts that have ended are shown as ended, with the two figures that say so, and not as open. A real problem beside them is still shown.
+    const ended = { ...f, lowBalance: false, alerts: [], resolvedAlerts: ["low_balance", "low_balance", "low_balance", "low_balance"], relayerBalanceWei: "898900000000000000", lowBalanceThresholdWei: "100000000000000000" };
+    const calm = textOf(h(StatusView, { status: base({ facilitator: ended }) }));
+    expect(calm).to.contain("Working").and.to.not.contain("Working with problems").and.to.not.contain("Top-up pending");
+    expect(calm).to.match(/Open alerts None Alerts that have ended low_balance \(4\)/);
+    expect(calm).to.contain("0.8989 QIE").and.to.contain("0.1000 QIE").and.to.contain("not counted as open");
+    const real = textOf(h(StatusView, { status: base({ overall: "degraded", problems: ["The facilitator has 1 open alert."], facilitator: { ...ended, alerts: ["holds_qusdc"] } }) }));
+    expect(real).to.contain("Working with problems").and.to.contain("The facilitator has 1 open alert.").and.to.contain("holds_qusdc").and.to.contain("low_balance (4)");
+    expect(textOf(h(StatusView, { status: base({ facilitator: { ...ended, resolvedAlerts: undefined } }) }))).to.not.contain("Alerts that have ended");
   });
 
   it("shows a service that does not answer as not answering, never as fine, and a site with nothing set as having nothing to check", () => {

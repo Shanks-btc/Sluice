@@ -1311,6 +1311,13 @@ export class Facilitator {
       if (!(err instanceof StoreError)) throw err;
       storeOk = false;
     }
+    // A reading at or above the alert level ends what a low_balance alert reported, so those alerts are closed here. Only that kind is: the
+    // relayer takes no other, and a ledger that cannot be written leaves them listed, which is what is then true. The check is made on the
+    // list just read, so a request with nothing to close costs no extra request to the database.
+    if (!lowBalance && alerts.some((a) => a.kind === "low_balance") && (await this.relayer.resolve("low_balance"))) {
+      alerts = alerts.filter((a) => a.kind !== "low_balance");
+      this.log.info("alerts closed", { kind: "low_balance", reason: "the relayer's balance is at or above the alert level" });
+    }
     return {
       // False tells a health check to restart or replace the service: it cannot record what it is told, or it is shutting down.
       ok: storeOk && !this.draining,

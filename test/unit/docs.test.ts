@@ -40,6 +40,9 @@ const evidenceRows = parseEvidenceStrict(read("docs/EVIDENCE.md"));
 const vaultShown = explorerShowsVault(read(VAULT_RECORD_PATH)) !== null;
 const mainnetRows = evidenceRows.filter((r) => r.network === "mainnet").length;
 const testnetRows = evidenceRows.filter((r) => r.network === "testnet").length;
+/** The day the founder's own spare wallet paid for `token_risk_check` in the web app, 0.01 QUSDC, and the rows the recorder wrote for it. */
+const WEB_PAYMENT_DAY = "2026-12-02";
+const webPaymentRows = evidenceRows.filter((r) => r.network === "mainnet" && r.date.startsWith(WEB_PAYMENT_DAY) && ["deposit", "paid-call-settlement (tool token_risk_check)", "settle-batch"].includes(r.claim ?? ""));
 const FOUNDER_DESCRIPTION =
   "Payment middleware that lets MCP builders get paid, with an MCP-compatible wallet so AI agents can pay for the tools and services they use. Agents pay per request on QIE using HTTP 402-style payments, in QUSDC, with no manual subscriptions or API keys.";
 const slug = (heading: string) => heading.toLowerCase().replace(/[^a-z0-9 -]/g, "").replace(/ /g, "-");
@@ -128,31 +131,38 @@ describe("Docs: the README's sections", () => {
   const headings = README.split("\n").filter((l) => /^## /.test(l)).map((l) => l.slice(3));
   const webSource = (path: string) => read(`apps/web/src/${path}`);
 
-  it("opens with the title, the banner, one line, the idea word for word, the links and the first picture", () => {
+  it("opens with the title, the banner, the idea word for word, the links and the first picture", () => {
     const VIDEO = "https://www.youtube.com/watch?v=zvELVn8rNxU";
     const blocks = README.split("\n## For judges")[0]!.trim().split("\n\n");
-    expect(blocks).to.have.length(8);
+    // The founder took out the one line that stood between the banner and the idea (the package's description, commit 64c4ee7), so the
+    // idea follows the banner. Nothing else is allowed between them: seven blocks, each as it was.
+    expect(blocks).to.have.length(7);
     expect(blocks[0]).to.equal("# Sluice");
     expect(blocks[1]).to.match(/^!\[[^\]]+\]\(docs\/images\/banner\.png\)$/);
-    expect(blocks[2]).to.equal(`${(JSON.parse(read("package.json")) as { description: string }).description}.`);
-    expect(blocks[3], "the founder's description, unchanged").to.equal(FOUNDER_DESCRIPTION);
-    for (const link of ["https://sluice-psi.vercel.app", "https://sluice-facilitator.vercel.app/health", "https://sluice-tools.vercel.app/health", "https://github.com/Shanks-btc/Sluice"]) expect(blocks[4]).to.contain(`(${link})`);
+    expect(blocks[2], "the founder's description, unchanged").to.equal(FOUNDER_DESCRIPTION);
+    for (const link of ["https://sluice-psi.vercel.app", "https://sluice-facilitator.vercel.app/health", "https://sluice-tools.vercel.app/health", "https://github.com/Shanks-btc/Sluice"]) expect(blocks[3]).to.contain(`(${link})`);
     // The demo video exists, so the words that said it was coming are now its link, and nothing else on the line changed.
-    expect(blocks[4]).to.match(/ · \[Demo video\]\(https:\/\/www\.youtube\.com\/watch\?v=zvELVn8rNxU\)$/);
-    expect(blocks[5], "the line that says to watch the demo, right under the links").to.equal(`**Watch the demo:** [Sluice demo on YouTube](${VIDEO})`);
-    expect(blocks[6]).to.match(/^!\[[^\]]+\]\(docs\/images\/hero\.png\)$/);
-    expect(blocks[7], "the thumbnail that leads to the video, above the box for judges").to.equal(`[![Watch the Sluice demo on YouTube](docs/images/video-thumbnail.png)](${VIDEO})`);
+    expect(blocks[3]).to.match(/ · \[Demo video\]\(https:\/\/www\.youtube\.com\/watch\?v=zvELVn8rNxU\)$/);
+    expect(blocks[4], "the line that says to watch the demo, right under the links").to.equal(`**Watch the demo:** [Sluice demo on YouTube](${VIDEO})`);
+    expect(blocks[5]).to.match(/^!\[[^\]]+\]\(docs\/images\/hero\.png\)$/);
+    expect(blocks[6], "the thumbnail that leads to the video, above the box for judges").to.equal(`[![Watch the Sluice demo on YouTube](docs/images/video-thumbnail.png)](${VIDEO})`);
     // The box for judges: each row has somewhere to go that exists.
     const judges = section(README, "For judges");
     const asked = [...judges.matchAll(/^\| ([^|]+?) \| ([^|]+) \|$/gm)].filter((m) => m[1] !== "What you want" && !/^-+$/.test(m[1] as string));
     expect(asked.map((m) => m[1])).to.deep.equal(["Live app", "Demo video", "Proof", "Re-check it yourself", "Limits and risks", "Prior work"]);
     for (const needle of ["(https://sluice-psi.vercel.app)", `(${VIDEO})`, "(https://sluice-psi.vercel.app/evidence)", "(docs/EVIDENCE.md)", "`pnpm evidence:check`", "needs no keys", "(SECURITY.md)", "(https://sluice-psi.vercel.app/security)", "(docs/PRIOR-WORK.md)"]) expect(judges, needle).to.contain(needle);
-    for (const target of [...judges.matchAll(/\]\(([^)\s]+)\)/g)].map((m) => m[1] as string).filter((t) => !/^https?:/.test(t))) expect(existsSync(join(root, target)), target).to.equal(true);
+    // A link to a file has to reach a file that exists, and a link to a place in the README has to reach one of its headings.
+    for (const target of [...judges.matchAll(/\]\(([^)\s]+)\)/g)].map((m) => m[1] as string).filter((t) => !/^https?:/.test(t))) {
+      if (target.startsWith("#")) expect(headings.map(slug), target).to.include(target.slice(1));
+      else expect(existsSync(join(root, target)), target).to.equal(true);
+    }
+    expect(judges, "the limits are one link away").to.contain("[Known limits](#known-limits)");
   });
 
   it("has exactly the required sections, in order", () => {
     expect(headings).to.deep.equal([
       "For judges",
+      "What is proven",
       "Contents",
       "Try it in 2 minutes",
       "The problem",
@@ -167,6 +177,7 @@ describe("Docs: the README's sections", () => {
       "Quick start",
       "Environment variables",
       "Repository layout",
+      "Known limits",
       "Roadmap",
       "Built at QIE Hackathon 3.0",
     ]);
@@ -193,7 +204,9 @@ describe("Docs: the README's sections", () => {
     }
     for (const step of ["Connect", "Deposit", "Call", "Result"]) expect(demo, step).to.contain(`label: "${step}"`);
     expect(body).to.contain("\npnpm install; pnpm build; pnpm web:dev\n");
-    expect(body).to.contain("real QUSDC").and.to.contain("No real wallet has been tried");
+    // The note says what has been tried with a real wallet: once, the founder's own spare wallet, as the evidence file holds it. It does not say none.
+    expect(body).to.contain("real QUSDC").and.to.contain("One real wallet has been tried with these pages, the founder's own spare wallet, for one 0.01 QUSDC `token_risk_check` payment on 2026-12-02");
+    expect(body).to.not.contain("No real wallet has been tried");
   });
 
   it("states three problems", () => {
@@ -284,10 +297,13 @@ describe("Docs: the README's sections", () => {
     expect(body.indexOf("| QIE Wallet |")).to.be.lessThan(body.indexOf("Explorer pages: "));
   });
 
-  it("puts the QUSDC burn power and the missing outside review in the safety table, each with both places to read more", () => {
-    const rows = section(README, "Safety and tests").split("\n").filter((l) => /^\| (QUSDC admin burn power|No outside security review) \|/.test(l));
+  it("puts the QUSDC burn power and the missing outside review in the known limits, each with both places to read more", () => {
+    const rows = section(README, "Known limits").split("\n").filter((l) => /^\| (QUSDC admin burn power|No outside security review) \|/.test(l));
     expect(rows).to.have.length(2);
     for (const row of rows) expect(row).to.contain("(SECURITY.md").and.to.contain("(https://sluice-psi.vercel.app/security)");
+    // The burn power is stated in full, as it was in the safety table, and it is not in the safety section any more: it is said once.
+    expect(rows.find((l) => l.startsWith("| QUSDC admin burn power |")) ?? "").to.contain("QUSDC's admin can give itself the right to burn any holder's QUSDC, the router's included. Keep balances small.");
+    expect(section(README, "Safety and tests")).to.not.contain("QUSDC admin burn power");
     const security = read("SECURITY.md");
     for (const needle of ["0xdC20F1fee9e03184ddabcCe96F01E3c570E43D45", "0xe1acec6312eb701D4A14De700CCec8DeE17a8D28", "No outside security review has been done.", "burn(address,uint256)", "/security"]) expect(security, needle).to.contain(needle);
     // The demo video is in the header, and the issue form the repository has is named as the way to report what did not work.
@@ -402,6 +418,30 @@ describe("Docs: the status table and the evidence agree", () => {
     const table = rows!.filter((r) => r.surface.startsWith("Mainnet evidence: "));
     expect(table).to.have.length(1);
     expect(table[0]!.surface).to.match(new RegExp(`^Mainnet evidence: ${mainnetRows} verified rows`));
+
+    // "What is proven" comes straight after the box for judges and gives the file's own numbers: its rows, its transactions, the tools
+    // that settled, the two payments it names with their transactions, and the router's source. Four to six points, then the pointer to the limits.
+    const headings = README.split("\n").filter((l) => /^## /.test(l)).map((l) => l.slice(3));
+    expect(headings.indexOf("What is proven")).to.equal(headings.indexOf("For judges") + 1);
+    const proven = section(README, "What is proven");
+    const mainnet = evidenceRows.filter((r) => r.network === "mainnet");
+    const distinct = new Set(mainnet.map((r) => r.hash.toLowerCase())).size;
+    expect(proven).to.contain(`**${mainnetRows} verified mainnet rows, on ${distinct} transactions.**`);
+    expect(proven).to.contain(`on 2026-12-02: ${mainnetRows} rows, ${mainnetRows} passed.`);
+    expect(proven.split("\n").filter((l) => l.startsWith("- ")).length).to.be.within(4, 6);
+    const settledTools = new Set(mainnet.filter((r) => (r.claim ?? "").startsWith("paid-call-settlement")).map((r) => /\(tool ([a-z_]+)\)/.exec(r.claim ?? "")?.[1]));
+    expect([...settledTools].sort()).to.deep.equal(["contract_lookup", "dex_quote", "token_risk_check"]);
+    for (const tool of settledTools) expect(proven, `${tool} settled`).to.contain(`\`${tool}\``);
+    for (const claim of ["deposit", "settle-batch", "withdraw", "refund", "relayed-start", "verify-link"]) expect(mainnet.some((r) => (r.claim ?? "").startsWith(claim)), `the file has a ${claim} row`).to.equal(true);
+    for (const hash of [HOSTED, ...webPaymentRows.map((r) => r.hash)]) {
+      expect(mainnet.some((r) => r.hash.toLowerCase() === hash.toLowerCase()), `${hash} is a row`).to.equal(true);
+      expect(proven, hash).to.contain(`https://mainnet.qie.digital/tx/${hash}`);
+    }
+    expect(proven).to.contain("2026-11-30").and.to.contain("2026-12-02").and.to.contain("[Known limits](#known-limits)");
+    // The fork rows of the status table are grouped, and every fork test file the table named before is still named by a row.
+    const forkRows = rows!.filter((r) => r.status === "Tested on a fork");
+    expect(forkRows.length).to.be.within(3, 6);
+    for (const file of ["qusdc", "mcp", "tools", "live", "web"]) expect(forkRows.some((r) => r.evidence.includes(`test/fork/${file}.fork.test.ts`)), file).to.equal(true);
   });
 
   it("says beside the counts how many rows are the project's own, and which list says so, as the two files have it", () => {
@@ -436,10 +476,70 @@ describe("Docs: the status table and the evidence agree", () => {
     }
   });
 
-  it("keeps the true limits in the status section: no outside use, no outside review, what was not tried and what the hosting allows", () => {
-    const body = section(README, "Current status");
-    for (const row of ["| Paid calls by anyone outside the project | None |", "| Outside security review | None |", "| Real MCP clients | Not tried |", "| A real wallet signing in the web app | Not tried.", "| Relayer balance on", "| Hosting | Free plans"]) expect(body, row).to.contain(row);
-    expect(body).to.contain("and nothing more");
+  it("keeps every limit together in Known limits, one line each, and the status section to what is Live and what is tested on a fork", () => {
+    const status = section(README, "Current status");
+    // The two words are defined in one plain line, and none of the old limit table is left in the status section.
+    expect(status).to.contain("Live: has a verified mainnet transaction. Tested on a fork: covered by tests against a copy of QIE mainnet.");
+    expect(status).to.not.contain("and nothing more").and.to.not.contain("| Limit | Today |");
+    // Known limits is near the end: after the layout, before the roadmap.
+    const headings = README.split("\n").filter((l) => /^## /.test(l)).map((l) => l.slice(3));
+    expect(headings.indexOf("Known limits")).to.equal(headings.indexOf("Repository layout") + 1);
+    expect(headings.indexOf("Roadmap")).to.equal(headings.indexOf("Known limits") + 1);
+    const body = section(README, "Known limits");
+    const rows = body.split("\n").filter((l) => l.startsWith("| ") && !l.startsWith("| Limit |") && !l.startsWith("| ---"));
+    const cells = rows.map((l) => l.replace(/^\| /, "").replace(/ \|$/, "").split(" | "));
+    expect(cells.map((c) => c[0])).to.deep.equal([
+      "No outside users yet", "Real MCP clients", "A real wallet signing in the web app", "No outside security review", "QUSDC admin burn power",
+      "Free-plan hosting", "Relayer balance", "Two settlement events without rows", "No testnet deployment", "Node and Hardhat",
+    ]);
+    // One line each: a limit, what it means, and where to read more (a link).
+    for (const c of cells) {
+      expect(c, c[0]).to.have.length(3);
+      expect(c[2], `${c[0]} says where to read more`).to.match(/\]\(/);
+    }
+    const row = (name: string): string => rows.find((l) => l.startsWith(`| ${name} |`)) ?? "";
+    const founders = founderAddresses(parseFounderList(JSON.parse(read("docs/founder-wallets.json"))));
+    // No outside users: true while no paid-call row is from a wallet that is not on the founder list, and it says so with the summary's figures.
+    const outsidePaid = evidenceRows.filter((r) => r.network === "mainnet" && (r.claim ?? "").startsWith("paid-call-settlement") && !founders.has(r.who.toLowerCase()));
+    expect(outsidePaid, "this limit is true only while no paid call is from outside the list").to.have.length(0);
+    expect(row("No outside users yet")).to.contain("0 outside paid calls, 0 outside payers and 0 outside builders");
+    expect(row("Real MCP clients")).to.contain("have not been run in either");
+    // The real wallet in the web app: tried once, and the row says exactly what was done and no more. Each thing it says is in the evidence file.
+    const limit = row("A real wallet signing in the web app");
+    expect(limit).to.contain("Tried once: one wallet, one tool (`token_risk_check`), 0.01 QUSDC, the founder's own spare wallet, 2026-12-02. Browser tests use a stand-in wallet on a local chain.");
+    expect(limit).to.not.contain("Not tried");
+    expect(webPaymentRows.map((r) => r.claim)).to.have.members(["deposit", "paid-call-settlement (tool token_risk_check)", "settle-batch"]);
+    expect(new Set(webPaymentRows.map((r) => r.who.toLowerCase())).size, "one wallet").to.equal(1);
+    expect(new Set(webPaymentRows.map((r) => r.amount)), "0.01 QUSDC").to.deep.equal(new Set(["0.010000"]));
+    expect(founders.has(webPaymentRows[0]!.who.toLowerCase()), "the wallet is on the founder list").to.equal(true);
+    for (const kind of ["deposit", "paid-call-settlement", "settle-batch"]) expect(status, kind).to.contain(`\`${kind}\``);
+    // The same wallet in the other two places that say it, with nothing more claimed.
+    expect(section(README, "Roadmap")).to.contain("| Sign in the web app with a real wallet | Done once: one wallet, one tool (`token_risk_check`), 0.01 QUSDC, the founder's own spare wallet, 2026-12-02 ([rows](docs/EVIDENCE.md)).");
+    expect(section(README, "Try it in 2 minutes")).to.contain("One real wallet has been tried with these pages, the founder's own spare wallet, for one 0.01 QUSDC `token_risk_check` payment on 2026-12-02");
+    // The outside review and the burn power are said in full, once, and the limits keep their plain statements.
+    expect(row("No outside security review")).to.contain("Nobody outside the project has reviewed the contracts or services. They cannot be changed.");
+    expect(row("QUSDC admin burn power")).to.contain("QUSDC's admin can give itself the right to burn any holder's QUSDC, the router's included. Keep balances small.").and.to.contain("(SECURITY.md#known-risks)");
+    // Hosting: the capacity in one line, and the relayer's balance read live and not as a number of one day.
+    expect(row("Free-plan hosting")).to.contain("about 50 to 160 paid calls a day").and.to.contain("not measured on the platform");
+    expect(row("Relayer balance")).to.contain("(https://sluice-psi.vercel.app/status)").and.to.not.match(/\d\.\d{3} QIE/);
+    // The two events with no row, with the figures the evidence section gives.
+    const evidenceText = subsection(README, "What the mainnet rows show");
+    const events = /found (\d+) settlement events/.exec(evidenceText)![1];
+    const paidRows = evidenceRows.filter((r) => r.network === "mainnet" && (r.claim ?? "").startsWith("paid-call-settlement")).length;
+    expect(row("Two settlement events without rows")).to.contain(`${events} settlement events`).and.to.contain(`${paidRows} \`paid-call-settlement\` rows`).and.to.contain("12119315").and.to.contain("12119319");
+    expect(testnetRows, "no testnet row").to.equal(0);
+    expect(row("No testnet deployment")).to.contain("has no testnet row");
+    expect(row("Node and Hardhat")).to.contain("Hardhat 2.17 prints a warning on the newest Node versions.");
+    // The detail moved whole into docs/OPERATIONS.md, with its dates, and is not left in the README.
+    const ops = read("docs/OPERATIONS.md");
+    for (const moved of [
+      "Current limits: Vercel's Hobby plan, Upstash's free plan and a relayer with a daily cap.** Hobby is for non-commercial use. Together they allow about 50 to 160 paid calls a day.",
+      "On 2026-12-01 the relayer held 0.099 QIE, under its low-balance mark of 0.1.",
+      "On 2026-12-01 at 09:12 UTC it reported 22 passed, 0 failed and 2 warnings, both about the low relayer balance.",
+      "Hardhat 2.17 prints a warning on the newest Node versions.",
+      "the addresses held no testnet QIE",
+    ]) expect(ops, moved).to.contain(moved);
+    for (const left of ["Hobby", "0.099 QIE", "both about the low relayer balance", "Rehearse on the QIE testnet"]) expect(README, left).to.not.contain(left);
   });
 
   it("says in the evidence file that a row of a listed wallet shows no use by anyone else", () => {
@@ -509,10 +609,11 @@ describe("Docs: the status table and the evidence agree", () => {
       }
     });
     it("marks Live exactly the rows of the README's table that the evidence file bears out", () => {
-      expect(rows!.filter((r) => r.status === "Live").map((r) => r.surface.replace(/^Mainnet evidence:.*/, "Mainnet evidence"))).to.deep.equal([
+      expect(rows!.filter((r) => r.status === "Live").map((r) => r.surface.replace(/^Mainnet evidence:.*/, "Mainnet evidence").replace(/^(Web app: a real payment signed by your own wallet):.*/, "$1"))).to.deep.equal([
         "Mainnet evidence",
         "PaymentRouter: deposit, settle, batch settle, withdraw, refund",
         "Start with QUSDC and no QIE",
+        "Web app: a real payment signed by your own wallet",
       ]);
     });
     it("rejects a status that is not one of the three words", () => {
@@ -1160,7 +1261,15 @@ describe("Docs: the pages' figures for mainnet are counted from docs/EVIDENCE.md
     for (const page of ["README", "RISKS", "OUTREACH"]) expect(found).to.match(new RegExp(`^${page} says "\\w+ paid`, "m"));
     expect(found).to.contain("README: the summary is of");
     expect(found).to.contain("RISKS section 7 does not give the day 2099-01-01");
-    expect(found).to.contain("call the hosted call the latest exactly while it is");
+    // The pages call the hosted call the latest only while it is the newest paid call. The payment of 2026-12-02 is newer, so they do not,
+    // and a call newer still leaves nothing there to fix. While the hosted call is the newest, a newer call makes them fail.
+    const newest = [...evidenceRows].filter((r) => (r.claim ?? "").startsWith("paid-call-settlement")).sort((a, b) => a.date.localeCompare(b.date)).at(-1);
+    const FLAG = "call the hosted call the latest exactly while it is";
+    if (newest?.hash.toLowerCase() === HOSTED) expect(found).to.contain(FLAG);
+    else expect(found, "no page calls the hosted call the latest, so nothing is left behind").to.not.contain(FLAG);
+    // The rule still bites: a page that calls the hosted call the latest, while a newer paid call is in the file, is caught.
+    const claimsLatest = mainnetFigureProblems(evidenceRows, { ...pages, outreach: pages.outreach.replace("The call of 2026-11-30 went through the hosted", "The latest of them, on 2026-11-30, went through the hosted") }, founders);
+    if (newest?.hash.toLowerCase() !== HOSTED) expect(claimsLatest.join("\n")).to.contain(FLAG);
   });
 
   it("controls: a paid call from a wallet that is not listed ends every statement that outside payers are none", () => {
@@ -1169,8 +1278,11 @@ describe("Docs: the pages' figures for mainnet are counted from docs/EVIDENCE.md
   });
 
   it("controls: a figure left behind on a page, or a statement taken off it, is noticed", () => {
-    const stale = mainnetFigureProblems(evidenceRows, { ...pages, readme: pages.readme.replace("four paid-call settlements", "three paid-call settlements") }, founders);
-    expect(stale.join("\n")).to.match(/README says "three paid-call settlements", and the file has \d+/);
+    const paidCount = evidenceRows.filter((r) => r.network === "mainnet" && (r.claim ?? "").startsWith("paid-call-settlement")).length;
+    const [right, wrong] = [inWords(paidCount), inWords(paidCount - 1)];
+    expect(pages.readme, "the README states the count in words").to.contain(`${right} paid-call settlements`);
+    const stale = mainnetFigureProblems(evidenceRows, { ...pages, readme: pages.readme.replace(`${right} paid-call settlements`, `${wrong} paid-call settlements`) }, founders);
+    expect(stale.join("\n")).to.match(new RegExp(`README says "${wrong} paid-call settlements", and the file has ${paidCount}`));
     const silent = mainnetFigureProblems(evidenceRows, { ...pages, risks: pages.risks.replace(/response was shown by the client/, "response was seen") }, founders);
     expect(silent).to.deep.equal(["RISKS section 7 does not say what the row shows and what the client showed"]);
   });

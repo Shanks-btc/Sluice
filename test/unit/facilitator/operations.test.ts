@@ -8,12 +8,13 @@ import { expect } from "chai";
 import { Wallet, parseEther } from "ethers";
 import { ERRORS, ONBOARD_APPROVE_GAS, ONBOARD_DEPOSIT_GAS, signOnboarding } from "@sluice/sdk";
 import {
-  DEFAULT_CAPS, FileStore, HARD_CAPS, KillSwitch, MemoryStore, RateLimiter, clientAddress, createLogger, createServer, cutSecrets, listen, payerOf, readEnv,
-  resolveCaps, scrubFields, scrubText, startFacilitator,
+  DEFAULT_CAPS, FileStore, HARD_CAPS, KillSwitch, MemoryStore, RateLimiter, RedisLedger, clientAddress, createLogger, createServer, cutSecrets, listen, payerOf, readEnv,
+  redisPrefix, resolveCaps, scrubFields, scrubText, startFacilitator,
 } from "@sluice/facilitator";
 import type { Facilitator } from "@sluice/facilitator";
 import { USDC } from "../../helpers";
 import { chaosProvider, makeFacilitator, tempState } from "../../helpers/chaos";
+import { FakeRedis } from "../../helpers/fake-redis";
 import type { Chaos, Temp } from "../../helpers/chaos";
 import { makePayment, requirementsFor, verifyBody } from "../../helpers/payments";
 import { depositFor, freshChain, fundWallet, setQie, startStack, throwawayWallet } from "../../helpers/stack";
@@ -193,7 +194,7 @@ describe("Facilitator operations: health and the low-balance flag", function () 
     t.cleanup();
   });
 
-  it("flags a relayer that is low on QIE, raises an alert, and never shows the key", async () => {
+  it("flags a relayer that is low on QIE, raises an alert, closes it when the balance is back above the level, and never shows the key", async () => {
     const m = await makeFacilitator(s, { store: new FileStore(t.journal), lowBalanceWei: parseEther("5") }); // it holds 1 QIE
     const health = await m.facilitator.health();
     expect(health.lowBalance).to.equal(true);
@@ -203,6 +204,27 @@ describe("Facilitator operations: health and the low-balance flag", function () 
     const text = JSON.stringify(health);
     expect(text).to.not.contain(m.relayerKey);
     expect(text).to.not.contain(m.relayerKey.slice(2));
+
+    // The alert reports a balance under the alert level, so a later reading at or above the level closes it: in the ledger and in this
+    // copy's list, and in what /health shows. No other kind of alert is closed by that, and a balance that falls again the same day is
+    // said again. Run on the file store and on Redis, the ledger of a hosted facilitator (on the stand-in, with the real Lua scripts).
+    const recovers = async (f: Facilitator, address: string) => {
+      const kinds = async () => ({ health: (await f.health()).alerts.map((a) => a.kind), ledger: (await f.ledger.alerts()).map((a) => a.kind), copy: f.relayer.alerts.map((a) => a.kind) });
+      expect(await kinds()).to.deep.equal({ health: ["low_balance"], ledger: ["low_balance"], copy: ["low_balance"] });
+      await f.relayer.raise("holds_qusdc", "stands for any other kind of alert");
+      await setQie(address, parseEther("6")); // topped up to above the alert level of 5 QIE
+      const after = await f.health();
+      expect(after.lowBalance).to.equal(false);
+      expect(after.alerts.map((a) => a.kind)).to.deep.equal(["holds_qusdc"]);
+      expect(await kinds()).to.deep.equal({ health: ["holds_qusdc"], ledger: ["holds_qusdc"], copy: ["holds_qusdc"] });
+      await setQie(address, parseEther("1")); // low again on the same day
+      const low = await f.health();
+      expect(low.lowBalance).to.equal(true);
+      expect(low.alerts.map((a) => a.kind)).to.deep.equal(["holds_qusdc", "low_balance"]);
+    };
+    await recovers(m.facilitator, m.relayerAddress);
+    const hosted = await makeFacilitator(s, { ledger: new RedisLedger(new FakeRedis(), redisPrefix("local", s.routerAddress)), lowBalanceWei: parseEther("5") });
+    await recovers(hosted.facilitator, hosted.relayerAddress);
     m.facilitator.store.close();
   });
 

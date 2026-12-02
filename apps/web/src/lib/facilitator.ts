@@ -77,8 +77,14 @@ export function parseHealth(json: unknown): HealthView | undefined {
   const j = json as Record<string, unknown>;
   if (j.ok !== true) return undefined;
   const budget = typeof j.budget === "object" && j.budget !== null ? (j.budget as Record<string, unknown>) : {};
+  // A low_balance alert that a facilitator still lists after its balance is back above its alert level is over, and is not shown as an alert:
+  // the same rule, on the same figures, as the Status page's. Without both figures, or while the facilitator says the balance is low, it is shown.
+  const held = digits(j.relayerBalanceWei);
+  const level = digits(j.lowBalanceThresholdWei);
+  const backAboveLevel = j.lowBalance === false && held !== undefined && level !== undefined && BigInt(held) >= BigInt(level);
+  const ended = (a: unknown): boolean => backAboveLevel && (a === "low_balance" || (typeof a === "object" && a !== null && (a as Record<string, unknown>).kind === "low_balance"));
   const alerts = Array.isArray(j.alerts)
-    ? j.alerts.slice(0, 20).map((a) => (typeof a === "string" ? a : typeof a === "object" && a !== null ? text((a as Record<string, unknown>).code) ?? text((a as Record<string, unknown>).message) : undefined)).filter((a): a is string => typeof a === "string")
+    ? j.alerts.filter((a) => !ended(a)).slice(0, 20).map((a) => (typeof a === "string" ? a : typeof a === "object" && a !== null ? text((a as Record<string, unknown>).code) ?? text((a as Record<string, unknown>).message) : undefined)).filter((a): a is string => typeof a === "string")
     : [];
   return {
     chainId: typeof j.chainId === "number" && Number.isSafeInteger(j.chainId) ? j.chainId : undefined,

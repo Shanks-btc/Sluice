@@ -88,6 +88,9 @@ export function StatusView({ status, heading: Title = "h2" }: { status: ServiceS
                   <tr><th scope="row">Chain</th><td>{f.chainId ?? "not reported"} {yesNo(f.chainMatches, "Matches this site", "Different from this site")}</td></tr>
                   <tr><th scope="row">Router</th><td>{yesNo(f.routerMatches, "Matches this site", "Different from this site")}</td></tr>
                   <tr><th scope="row">Open alerts</th><td>{f.alerts.length === 0 ? "None" : alertNames(f.alerts)}</td></tr>
+                  {f.resolvedAlerts && f.resolvedAlerts.length > 0 && f.relayerBalanceWei && f.lowBalanceThresholdWei ? (
+                    <tr><th scope="row">Alerts that have ended</th><td data-testid="status-ended-alerts">{alertNames(f.resolvedAlerts)}: the relayer holds {formatQie(BigInt(f.relayerBalanceWei), 4)} QIE, at or above its alert level of {formatQie(BigInt(f.lowBalanceThresholdWei), 4)} QIE, so they are not counted as open.</td></tr>
+                  ) : null}
                 </tbody>
               </table>
             </div>

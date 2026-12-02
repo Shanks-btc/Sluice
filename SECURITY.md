@@ -96,4 +96,5 @@ A fork test impersonates the admin, grants itself the role and burns QUSDC from 
 | A facilitator that declines | `settle` is open to anyone, so the payer or the builder can submit a signed payment. |
 | The hosted services share one database token | A fault in the tool server, or a leaked token, could read or change what the facilitator keeps, including its counters. The relayer key is not in the database. |
 | Free hosting plans | An estimate of about 50 to 160 paid calls a day, not measured on the platform. |
-| Not tried | A real wallet signing in the web app, real MCP clients, use by anyone outside the project, and the testnet. |
+| Tried once | A real wallet signing in the web app: one wallet, one tool (`token_risk_check`), 0.01 QUSDC, the founder's own spare wallet, 2026-12-02. Its rows are in [docs/EVIDENCE.md](docs/EVIDENCE.md). Nothing else in the web app is recorded as tried with a real wallet. |
+| Not tried | Real MCP clients, use by anyone outside the project, and the testnet. |

@@ -19,7 +19,7 @@ import type { Provider, TransactionReceipt } from "ethers";
 import type { Caps } from "./caps";
 import { ERRORS } from "@sluice/sdk";
 import { LocalLedger, RELAYER_LOCK } from "./ledger";
-import type { Ledger, Lock } from "./ledger";
+import type { ClearableAlertKind, Ledger, Lock } from "./ledger";
 import { MemoryStore } from "./store";
 
 export class CapError extends Error {
@@ -142,6 +142,23 @@ export class Relayer {
     this.#onAlert?.(alert);
     // A ledger that cannot be written is itself what some alerts are about: the alert is in the log either way.
     return this.#ledger.raiseAlert(day, alert).catch(() => undefined);
+  }
+
+  /**
+   * Closes the alerts of one kind whose condition has ended: they leave this copy's list and the ledger's, and the kind can be raised
+   * again today if the condition comes back. Only a kind that reports a condition which can end (ClearableAlertKind) is accepted, so no
+   * other alert is ever closed here. True when they are gone; false when the ledger could not be written, and then nothing is changed.
+   */
+  async resolve(kind: ClearableAlertKind): Promise<boolean> {
+    const day = this.today();
+    try {
+      await this.#ledger.clearAlerts(day, kind);
+    } catch {
+      return false;
+    }
+    for (let i = this.alerts.length - 1; i >= 0; i--) if (this.alerts[i]?.kind === kind) this.alerts.splice(i, 1);
+    this.#fired.delete(kind);
+    return true;
   }
 
   private async checkThresholds(used: bigint): Promise<void> {

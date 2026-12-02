@@ -385,9 +385,17 @@ describe("Hosting: nothing points at an address that is not this project's", () 
       for (const address of ["https://sluice-facilitator.vercel.app", "https://sluice-tools.vercel.app", "https://sluice-psi.vercel.app"]) expect(section, file).to.contain(`<${address}>`);
       expect(section, file).to.match(/^pnpm live:hostcheck --facilitator https:\/\/sluice-facilitator\.vercel\.app --tools https:\/\/sluice-tools\.vercel\.app --origin https:\/\/sluice-psi\.vercel\.app --router 0x[0-9a-fA-F]{40}$/m);
       expect(section, file).to.contain("project is named `sluice`").and.contain("production alias is `sluice-psi.vercel.app`");
+      // The capacity statement is in the Vercel guide, and in docs/OPERATIONS.md, where the README's detail on it moved. The README itself says
+      // it in one line, under Known limits, and links there.
+      if (file === "README.md") continue;
       expect(section, file).to.contain("Vercel's Hobby plan, Upstash's free plan and a relayer with a daily cap").and.contain("about 50 to 160 paid calls a day");
       expect(section, file).to.contain("That is an estimate").and.contain("not measured on the platform");
     }
+    const operations = read("docs/OPERATIONS.md");
+    expect(operations).to.contain("Vercel's Hobby plan, Upstash's free plan and a relayer with a daily cap").and.contain("about 50 to 160 paid calls a day");
+    expect(operations).to.contain("That is an estimate").and.contain("not measured on the platform");
+    const limits = read("README.md").replace(/\r\n/g, "\n").split("\n## Known limits\n")[1]!.split("\n## ")[0]!;
+    expect(limits).to.contain("| Free-plan hosting |").and.contain("about 50 to 160 paid calls a day").and.contain("not measured on the platform").and.contain("docs/OPERATIONS.md#hosting-capacity");
     // The estimate quoted is the one the guide works out.
     expect(read("docs/HOSTING-VERCEL.md")).to.contain("**about 160 calls a day**").and.contain("**about 50 a day**");
   });

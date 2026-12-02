@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { JsonRpcProvider, Wallet, hexlify, randomBytes } from "ethers";
 import { Facilitator } from "@sluice/facilitator";
-import type { Caps, KillSwitch, Logger, Store } from "@sluice/facilitator";
+import type { Caps, KillSwitch, Ledger, Logger, Store } from "@sluice/facilitator";
 import { setQie } from "./stack";
 import type { Stack } from "./stack";
 
@@ -50,10 +50,10 @@ export function tempState(): Temp {
 
 export type Made = { facilitator: Facilitator; relayerKey: string; relayerAddress: string };
 
-/** A second facilitator on the stack's router, with its own funded relayer and the store and provider given. */
+/** A second facilitator on the stack's router, with its own funded relayer and the store (or the shared ledger) and provider given. */
 export async function makeFacilitator(
   s: Stack,
-  o: { store: Store; provider?: JsonRpcProvider; relayerKey?: string; caps?: Partial<Caps>; killSwitch?: KillSwitch; logger?: Logger; lowBalanceWei?: bigint },
+  o: { store?: Store; ledger?: Ledger; provider?: JsonRpcProvider; relayerKey?: string; caps?: Partial<Caps>; killSwitch?: KillSwitch; logger?: Logger; lowBalanceWei?: bigint },
 ): Promise<Made> {
   const relayerKey = o.relayerKey ?? hexlify(randomBytes(32));
   const relayerAddress = new Wallet(relayerKey).address;
@@ -64,6 +64,7 @@ export async function makeFacilitator(
     relayerKey,
     caps: o.caps,
     store: o.store,
+    ledger: o.ledger,
     now: s.clock,
     killSwitch: o.killSwitch,
     logger: o.logger,

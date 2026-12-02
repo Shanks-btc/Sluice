@@ -35,7 +35,12 @@ export type FacilitatorStatus =
       inFlight: number;
       oldestInFlightAgeSeconds: number;
       relayerBalanceWei?: string;
+      /** The alert level /health names, in wei: a balance below it is a low one. */
+      lowBalanceThresholdWei?: string;
+      /** The alerts that are open. */
       alerts: string[];
+      /** low_balance alerts the facilitator still lists that this same reading shows to be over. They are not in `alerts`, and not counted as open. */
+      resolvedAlerts?: string[];
       lastSettled: { blockNumber: number | null; at: number; ageSeconds: number } | null;
     };
 
@@ -72,12 +77,21 @@ export function readFacilitatorHealth(json: unknown, expected: { chainId: number
   const flight = typeof j.inFlight === "object" && j.inFlight !== null ? (j.inFlight as Record<string, unknown>) : {};
   const last = typeof j.lastSettled === "object" && j.lastSettled !== null ? (j.lastSettled as Record<string, unknown>) : undefined;
   const at = last ? num(last.at) : undefined;
-  const alerts = Array.isArray(j.alerts)
+  const named = Array.isArray(j.alerts)
     ? j.alerts
-        .slice(0, 20)
+        .slice(0, 100)
         .map((a) => (typeof a === "string" ? a : typeof a === "object" && a !== null && typeof (a as Record<string, unknown>).kind === "string" ? String((a as Record<string, unknown>).kind) : undefined))
         .filter((a): a is string => typeof a === "string" && /^[a-z0-9_ -]{1,40}$/i.test(a))
     : [];
+  // A low_balance alert says the relayer's balance was under its alert level, and a facilitator keeps it listed until it next reads a balance
+  // at or above that level (an older one, or one whose database could not be written, may keep it longer). It is shown as over only when
+  // this same reading says so on its own figures: the facilitator calls the balance not low, and the balance it reports is at or above the
+  // level it names. A reading without either figure leaves it open. No other kind of alert is ever set aside.
+  const balanceWei = digits(j.relayerBalanceWei);
+  const levelWei = digits(j.lowBalanceThresholdWei);
+  const backAboveLevel = !flag(j.lowBalance) && balanceWei !== undefined && levelWei !== undefined && BigInt(balanceWei) >= BigInt(levelWei);
+  const alerts = (backAboveLevel ? named.filter((a) => a !== "low_balance") : named).slice(0, 20);
+  const resolvedAlerts = backAboveLevel ? named.filter((a) => a === "low_balance").slice(0, 20) : [];
   return {
     configured: true,
     reachable: true,
@@ -92,8 +106,10 @@ export function readFacilitatorHealth(json: unknown, expected: { chainId: number
     queued: num(j.queued) ?? 0,
     inFlight: num(flight.count) ?? 0,
     oldestInFlightAgeSeconds: num(flight.oldestAgeSeconds) ?? 0,
-    relayerBalanceWei: digits(j.relayerBalanceWei),
+    relayerBalanceWei: balanceWei,
+    ...(levelWei !== undefined ? { lowBalanceThresholdWei: levelWei } : {}),
     alerts,
+    ...(resolvedAlerts.length > 0 ? { resolvedAlerts } : {}),
     lastSettled: last && at !== undefined ? { blockNumber: num(last.blockNumber) ?? null, at, ageSeconds: Math.max(0, nowSeconds - at) } : null,
   };
 }

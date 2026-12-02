@@ -189,8 +189,25 @@ export class FakeRedis implements RedisClient {
         return "OK";
       }
       case "LRANGE": {
+        // A negative index counts from the end, as in Redis: -1 is the last entry.
         const l = this.typed(key, "list")?.value ?? [];
-        return l.slice(Number(rest[0]), Number(rest[1]) + 1);
+        const at = (i: number) => (i < 0 ? l.length + i : i);
+        return l.slice(Math.max(0, at(Number(rest[0]))), at(Number(rest[1])) + 1);
+      }
+      case "LREM": {
+        // LREM key count value: removes entries equal to value, all of them when count is 0, else that many from the head (or the tail when negative).
+        const l = this.typed(key, "list");
+        if (!l) return 0;
+        const count = Number(rest[0]);
+        const limit = count === 0 ? Infinity : Math.abs(count);
+        const kept: string[] = [];
+        let removed = 0;
+        for (const v of count < 0 ? [...l.value].reverse() : l.value) {
+          if (v === rest[1] && removed < limit) removed += 1;
+          else kept.push(v);
+        }
+        l.value = count < 0 ? kept.reverse() : kept;
+        return removed;
       }
       default:
         throw new RedisError(`ERR the stand-in does not know ${name}`);
