@@ -366,7 +366,7 @@ async function main(): Promise<void> {
       assert.match(footer, /Let agents pay for your tools\./);
       assert.match(footer, /Built for QIE Hackathon 3\.0/);
       assert.doesNotMatch(footer, /©|\bMIT\b|Claude|x402/);
-      assert.deepEqual(await page.locator("footer .footer-card a").evaluateAll((els) => els.map((e) => e.getAttribute("href"))), ["/", "/wallet", "/status", "/privacy", "/terms", "/security"]);
+      assert.deepEqual(await page.locator("footer .footer-card a").evaluateAll((els) => els.map((e) => e.getAttribute("href"))), ["/", "/wallet", "/status", "/privacy", "/terms", "/security", "https://www.youtube.com/watch?v=zvELVn8rNxU"]);
       assert.equal(await page.getByTestId("footer-contracts").count(), 0);
       await page.close();
     });

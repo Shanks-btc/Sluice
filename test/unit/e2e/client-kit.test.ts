@@ -72,7 +72,12 @@ describe("Real-client kit: the scripted MCP client through proxy, tool server an
   it("never names an MCP application it did not run, and never prints the session key", async () => {
     const out = await run(["--config", d.configPath, "--tool", "contract_lookup", "--args", JSON.stringify({ address: target })]);
     expect(out.code, out.text).to.equal(0);
-    expect(out.text).to.not.match(/Claude|Cursor/i);
+    // The words the client printed, without the echo of the command that started the proxy. That echo is paths on this machine (the proxy's
+    // entry file under the repository folder, and the config file under the temp folder), so a repository in a folder named "claude-test"
+    // would put "claude" in it. Nothing else in the output is a path, and all of it is still held to the rule.
+    const words = out.text.replace(/^(step 1: start the payment proxy as a child process:).*$/m, "$1");
+    expect(words, "the echo of the proxy's command line was found and set aside").to.not.equal(out.text);
+    expect(words).to.not.match(/Claude|Cursor/i);
     expect(out.text).to.not.contain(d.agent.privateKey);
     expect(out.text).to.not.contain(d.agent.privateKey.slice(2));
     // A key that slipped into a line would be cut out by the printer itself.

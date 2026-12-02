@@ -43,6 +43,9 @@ describe("Web content: generated from the repository", () => {
     expect(how).to.contain("An agent reaches a paid tool through its proxy.").and.to.contain("## One paid call").and.to.contain("**Sign.**");
     expect(how).to.not.contain("The parts, and where each key lives");
     expect(how).to.not.contain("mermaid").and.to.not.contain("## Architecture");
+    // What follows the steps comes with them: the agent wallet, in two parts, as a heading of the page's own level.
+    expect(how).to.contain("## The agent wallet, in two parts").and.to.contain("It cannot sign.");
+    expect(how).to.not.contain("### ");
   });
 
   it("calls the decisions the design notes on the site", () => {

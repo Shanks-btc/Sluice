@@ -18,7 +18,7 @@ import { EMPTY_MAINNET, FORK_LABEL, ProofStrip } from "../../../apps/web/src/com
 import type { ForkSample } from "../../../apps/web/src/components/proof-strip";
 import { RiskResult } from "../../../apps/web/src/components/risk-panel";
 import { SecurityView } from "../../../apps/web/src/components/security-view";
-import { QUSDC_FINDING } from "../../../apps/web/src/content/copy";
+import { DEMO_VIDEO_URL, QUSDC_FINDING } from "../../../apps/web/src/content/copy";
 import { StatusBadge, StatusGrid } from "../../../apps/web/src/components/status-badge";
 import { SimulationBanner } from "../../../apps/web/src/components/demo-simulation";
 import { WalletBar } from "../../../apps/web/src/components/wallet-bar";
@@ -448,6 +448,9 @@ describe("Web components: the footer", () => {
     expect(EVENT_LINE).to.equal("Built for QIE Hackathon 3.0");
     const withRepo = html(h(Footer, { repoUrl: "https://github.com/x/y" }));
     expect(withRepo).to.contain('href="https://github.com/x/y"').and.to.contain('rel="noopener noreferrer"');
+    // The footer links the product demo on YouTube, whether or not the repository address is set, as an outside link.
+    expect(DEMO_VIDEO_URL).to.equal("https://www.youtube.com/watch?v=zvELVn8rNxU");
+    for (const out of [without, withRepo]) expect(out).to.contain(`<a href="${DEMO_VIDEO_URL}" rel="noopener noreferrer" target="_blank">Demo video</a>`);
   });
 
   it("asks for one paid call above the card, with one button", () => {

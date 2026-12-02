@@ -22,6 +22,7 @@ Everything the founder needs to put Sluice on a QIE network and to check what ha
 | Try it as a tool builder, in about ten minutes | [docs/TRY-IT-BUILDER.md](TRY-IT-BUILDER.md) |
 | Try it as the owner of an agent, in about ten minutes | [docs/TRY-IT-AGENT.md](TRY-IT-AGENT.md) |
 | Draft messages to a builder, a payer and a developer community | [docs/OUTREACH.md](OUTREACH.md) |
+| Watch the product demo | [Sluice demo on YouTube](https://www.youtube.com/watch?v=zvELVn8rNxU) |
 
 Not yet rehearsed on the testnet: `pnpm rehearsal:testnet` stopped at its balance check on 2026-11-20 because both testnet addresses held no QIE, and nothing has been sent to the testnet. `docs/EVIDENCE.md` has verified mainnet rows for the deployment, the router's source, a deposit, a start with no QIE, four paid-call settlements and the batches of three of them, two withdrawals and a refund, all about the project's own wallets. One of those settlements was a call through the hosted services. Once the rehearsal has run to the end on the testnet with a token that has no value, this paragraph should say so, and [docs/REHEARSAL-LOG.md](REHEARSAL-LOG.md) will hold what it showed.
 

@@ -4,12 +4,28 @@
 
 Payment middleware that lets MCP builders get paid, with an MCP-compatible wallet so AI agents can pay for the tools and services they use. Agents pay per request on QIE using HTTP 402-style payments, in QUSDC, with no manual subscriptions or API keys.
 
-[Live app](https://sluice-psi.vercel.app) · [Facilitator health](https://sluice-facilitator.vercel.app/health) · [Tool server health](https://sluice-tools.vercel.app/health) · [Repository](https://github.com/Shanks-btc/Sluice) · Demo video: coming soon
+[Live app](https://sluice-psi.vercel.app) · [Facilitator health](https://sluice-facilitator.vercel.app/health) · [Tool server health](https://sluice-tools.vercel.app/health) · [Repository](https://github.com/Shanks-btc/Sluice) · [Demo video](https://www.youtube.com/watch?v=zvELVn8rNxU)
+
+**Watch the demo:** [Sluice demo on YouTube](https://www.youtube.com/watch?v=zvELVn8rNxU)
 
 ![The Sluice home page](docs/images/hero.png)
 
+[![Watch the Sluice demo on YouTube](docs/images/video-thumbnail.png)](https://www.youtube.com/watch?v=zvELVn8rNxU)
+
+## For judges
+
+| What you want | Where |
+| --- | --- |
+| Live app | [sluice-psi.vercel.app](https://sluice-psi.vercel.app) |
+| Demo video | [Sluice demo on YouTube](https://www.youtube.com/watch?v=zvELVn8rNxU) |
+| Proof | [/evidence on the live app](https://sluice-psi.vercel.app/evidence) and [docs/EVIDENCE.md](docs/EVIDENCE.md) |
+| Re-check it yourself | `pnpm evidence:check` re-reads every evidence row from QIE's public RPC and needs no keys. It asks the explorer only for the router's source row. |
+| Limits and risks | [SECURITY.md](SECURITY.md) and [/security](https://sluice-psi.vercel.app/security) |
+| Prior work | [docs/PRIOR-WORK.md](docs/PRIOR-WORK.md) |
+
 ## Contents
 
+- [For judges](#for-judges)
 - [Try it in 2 minutes](#try-it-in-2-minutes)
 - [The problem](#the-problem)
 - [What Sluice does](#what-sluice-does)
@@ -52,6 +68,10 @@ Then open `http://localhost:3000/demo`. The sandbox tab needs no settings.
 - Subscriptions and API keys need a person to sign up. An agent that finds a tool while it works cannot.
 - MCP has no payment step. So charging per request on QIE takes extra work from every builder.
 - Agents need limits. A wallet key with none can spend all that it controls.
+
+**MCP builders** get a paywall that they add to a tool: a price in QUSDC, a payee, and earnings that they can withdraw at any time.
+
+**Agent owners** keep control: each agent key has a budget, a cap per call, an expiry and a tool list, and the owner can revoke it at once.
 
 ## What Sluice does
 
@@ -174,6 +194,15 @@ sequenceDiagram
 10. **Leave.** Earnings go up by the price minus the fee. Builders withdraw and payers refund the rest at any time.
 
 A call writes nothing to the evidence file. Rows are added later, by hand, and only after the recorder reads the transaction back.
+
+### The agent wallet, in two parts
+
+The MCP-compatible wallet of the idea runs beside the agent as two programs:
+
+- **Wallet MCP.** It gives the agent read-only tools: `balance`, `deposit_instructions`, `price_check`, `pay_history` and `budget_status`. It cannot sign.
+- **Payment proxy.** It signs a `sluice-intent` payment, and only inside the budget, the cap per call, the expiry and the tool list that the owner set.
+
+Together they are the MCP-compatible wallet in the idea statement: the agent can see its balance and limits, and can pay inside them. Both refuse to start with the owner's own address as the key.
 
 ## Architecture
 
@@ -311,6 +340,8 @@ Read from the router on QIE mainnet on 2026-12-01.
 | QIE ID | Not used | No documented on-chain read of `.qie` names was found. |
 | QIE Wallet | Not integrated | The web app asks any injected wallet. |
 
+Explorer pages: [PaymentRouter](https://mainnet.qie.digital/address/0xf6F4C1Cc954B1798d134750438ada58768978716) · [AgentVault](https://mainnet.qie.digital/address/0xC8bfECBF9Dc5d18943b38873705DeeE9D13d751B) · [QUSDC](https://mainnet.qie.digital/address/0x3F43DA82eC9A4f5285F10FaF1F26EcA7319E5DA5)
+
 ## Current status
 
 A surface is marked Live when [docs/EVIDENCE.md](docs/EVIDENCE.md) holds a verified mainnet row for each claim named beside it. Live means those transactions happened, between the project's own wallets, and nothing more. Tested on a fork means a test ran it against a local copy of QIE mainnet.
@@ -369,7 +400,11 @@ The rows are for the deployment, the router's source, a deposit, a start with no
 
 `pnpm evidence:summary`, run on 2026-12-01, found 6 settlement events, each with a founder wallet. It counted 0 outside paid calls, 0 distinct outside payers and 0 distinct outside builders.
 
+**Note on the counts.** The summary found 6 settlement events and the file holds 4 `paid-call-settlement` rows, because the summary counts every settlement event on the router and the file holds only the rows the recorder has verified and added. The two events with no row are of 2026-11-23, at blocks 12119315 and 12119319: one signed by the payer and one by another key, both sent from the payer's own address, which the explorer shows. A `paid-call-settlement` row is for a payment that someone other than its payer, payee and signer submitted. The pattern matches the smoke run in `scripts/live/smoke.ts`, and the go-live guide records only that run's deposit and withdrawal.
+
 **The call of 2026-11-30** is the latest, and it went through the hosted services: [`0x084cb6fc8ae736edaca183bdbaa1917335e4de63b0d67ab5950229efb83b6873`](https://mainnet.qie.digital/tx/0x084cb6fc8ae736edaca183bdbaa1917335e4de63b0d67ab5950229efb83b6873). It was between founder wallets, so outside payers are still 0. Its `paid-call-settlement` row of 2026-11-30 shows that the payment settled. The tool's response was shown by the client in that run. The file does not hold that response, and no row shows which server took the call. It holds no `settle-batch` row for this transaction.
+
+The explorer's page for [that transaction](https://mainnet.qie.digital/tx/0x084cb6fc8ae736edaca183bdbaa1917335e4de63b0d67ab5950229efb83b6873) is the source that it settled: it shows success in block 12282250, for a `batchSettle` call sent by the relayer. The file records the settlement, not which server handled it.
 
 ### Hosted services
 
@@ -433,6 +468,10 @@ pnpm test
 pnpm web:build
 pnpm web:start
 ```
+
+**Verified run order** (run on 2026-12-02 in a clean copy of the repository, in Git Bash, with Node v24.14.0 and pnpm 11.28.11): `pnpm install && pnpm build && pnpm web:dev` for the two-minute path, and `pnpm install && pnpm compile && pnpm build && pnpm typecheck && pnpm lint && pnpm web:build && pnpm web:start` for the full path, which leaves out `pnpm test`. In a clean copy, `pnpm test` failed on the test that every path in docs/LAYOUT.md exists, because `design/reference/` is in `.gitignore` and so is not in a clone.
+
+**Verified run order, again** (run on 2026-12-02 in a clean copy of the repository, in a folder named `claude-test`, in Git Bash, with Node v24.14.0 and pnpm 11.28.11, after three test fixes): `pnpm install && pnpm compile && pnpm build && pnpm typecheck && pnpm lint && pnpm test && pnpm web:build && pnpm web:start`, the whole Quick start with `pnpm test` in it. All 2107 unit tests passed and the demo page answered with status 200. The layout test now accepts a path that `.gitignore` lists, and `design/reference/` is the one such path in the layout. The paragraph above is kept as the record of the earlier run.
 
 | Command | What it does |
 | --- | --- |

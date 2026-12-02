@@ -24,7 +24,10 @@ function node(head: number, payments: Paid[]) {
   const fetchImpl = (async (_url: unknown, init: { body: string }) => {
     const { method, params } = JSON.parse(init.body) as { method: string; params: Array<{ fromBlock: string; toBlock: string }> };
     if (method === "eth_blockNumber") return reply({ result: `0x${state.head.toString(16)}` });
-    expect(method).to.equal("eth_getLogs");
+    // The assertion runs only when the node is asked for something it does not answer. A count makes about a thousand of these requests,
+    // and hardhat-chai-matchers loads a module on every `equal` it checks (each load probing the disk through tsconfig-paths), which cost
+    // about 8 ms a request, so checking every request made one count take 8 s instead of well under one.
+    if (method !== "eth_getLogs") expect(method).to.equal("eth_getLogs");
     const [from, to] = [Number(BigInt(params[0]!.fromBlock)), Number(BigInt(params[0]!.toBlock))];
     state.asked.push([from, to]);
     state.onRead();
@@ -66,11 +69,15 @@ describe("Web evidence counts: the saved checkpoint", function () {
     const a = ok(await count(n, new Map()));
     expect([a.paidCalls, a.settledEvents, a.distinctPayers, a.distinctBuilders, a.amountUnits]).to.deep.equal([3, 3, 2, 2, "4000000"]);
     expect([a.fromBlock, a.toBlock]).to.deep.equal([FROM, HEAD]);
+    // Every block is read once, with no gap and no overlap. The ranges are checked in a loop and the result is asserted once, for the
+    // same reason as in the stand-in node: a chai check on each of a thousand ranges cost as much as the count itself.
     let next = FROM;
+    const breaks: Array<{ expected: number; started: number }> = [];
     for (const [from, to] of [...n.state.asked].sort((x, y) => x[0] - y[0])) {
-      expect(from).to.equal(next);
+      if (from !== next) breaks.push({ expected: next, started: from });
       next = to + 1;
     }
+    expect(breaks, "ranges that did not start where the one before ended").to.deep.equal([]);
     expect(next).to.equal(HEAD + 1);
   });
 

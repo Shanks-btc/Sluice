@@ -13,6 +13,9 @@ export const IDEA_SENTENCES = [
 export const SITE_TITLE = "Sluice";
 export const SITE_DESCRIPTION = IDEA;
 
+/** The product demo on YouTube. The footer links it. */
+export const DEMO_VIDEO_URL = "https://www.youtube.com/watch?v=zvELVn8rNxU";
+
 /** The landing page's three reasons. */
 export const WHY_SLUICE = [
   { title: "Both sides covered", body: "A paywall SDK for builders, and a payment proxy and read-only wallet tools for agents." },

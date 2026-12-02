@@ -30,13 +30,13 @@ const lf = (text: string): string => text.replace(/\r\n/g, "\n");
 /** A section's body, without its heading line. */
 const bodyOf = (markdown: string, heading: string): string => sectionOf(markdown, heading).split("\n").slice(1).join("\n").trim();
 
-/** The "How it works" page: the README's own section on a paid call, its opening and its numbered steps, without the diagrams. */
+/** The "How it works" page: the README's own section on a paid call, its opening, its numbered steps and what follows them, without the diagrams. */
 export function howItWorksPage(readme: string): string {
   const body = bodyOf(lf(readme), "How it works");
   const opening = body.split("\n\n")[0] ?? "";
   const steps = body.indexOf("### One paid call");
   if (steps === -1) throw new Error('the README has no "One paid call" under "How it works"');
-  return ["# How it works", "", opening, "", body.slice(steps).replace(/^### /, "## "), "", "The message formats and every check are in the [spec](docs/SPEC.md).", ""].join("\n");
+  return ["# How it works", "", opening, "", body.slice(steps).replace(/^### /gm, "## "), "", "The message formats and every check are in the [spec](docs/SPEC.md).", ""].join("\n");
 }
 
 /** The setup guide for an MCP client: the proxy README's section. Whether it was tried with real clients is said on the status page. */

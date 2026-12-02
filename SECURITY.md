@@ -6,10 +6,13 @@ What limits what can go wrong, what can still go wrong, and how to report a faul
 - The contracts cannot be changed after deployment, so a bug would stay.
 - Every statement and the test behind it is in [docs/RISKS.md](docs/RISKS.md).
 - The site's [/security](https://sluice-psi.vercel.app/security) page shows the main points.
+- A walkthrough of the product: [demo video](https://www.youtube.com/watch?v=zvELVn8rNxU).
 
 ## Report a fault
 
 Open an issue in the repository. Never put a private key, a seed phrase or a signed payment in it. If the fault could move funds, ask in the issue for a private channel before giving details.
+
+**Reporting a fault:** the repository has an issue form, [I tried Sluice](.github/ISSUE_TEMPLATE/i-tried-sluice.yml), for what did not work. Its reports are public, as the form says.
 
 ## What the contracts' owner can and cannot do
 

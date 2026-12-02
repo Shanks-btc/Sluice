@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { explorerAddressUrl } from "../lib/networks";
 import type { NetworkInfo } from "../lib/networks";
+import { DEMO_VIDEO_URL } from "../content/copy";
 import { Wordmark } from "./brand";
 import { AddressChip } from "./ui/address-chip";
 import { ButtonLink } from "./ui/button";
@@ -51,6 +52,9 @@ export function Footer({ repoUrl, contracts }: { repoUrl: string | null; contrac
                   GitHub
                 </a>
               ) : null}
+              <a href={DEMO_VIDEO_URL} rel="noopener noreferrer" target="_blank">
+                Demo video
+              </a>
             </nav>
           </div>
           <div className="footer-bottom">

@@ -201,6 +201,9 @@ describe("Go-live documents: their links go somewhere", () => {
     expect(readme).to.contain("(docs/GOING-LIVE.md)");
     const both = readme + read("docs/GOING-LIVE.md");
     for (const file of DOCS) expect(both, file).to.contain(file);
+    // The guide's table of what to open also holds the product demo, at the address the README's links line gives.
+    expect(read("docs/GOING-LIVE.md")).to.contain("| Watch the product demo | [Sluice demo on YouTube](https://www.youtube.com/watch?v=zvELVn8rNxU) |");
+    expect(readme).to.contain("[Demo video](https://www.youtube.com/watch?v=zvELVn8rNxU)");
   });
 });
 

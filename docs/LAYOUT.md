@@ -203,7 +203,7 @@ contracts/
   PaymentRouter.sol               the ledger
 design/
   reference/
-    palette-promptiq.png          the reference screenshot; only its colours are used
+    palette-promptiq.png          the reference screenshot; only its colours are used. It is git-ignored, so a clone does not have it
   screenshots/
     slice3/                       screenshots of the pages as they were before the live-first slice, at 390 and 1440 pixels
     slice5/                       screenshots of every page and of the live demo's steps, at 390 and 1440 pixels, in both themes

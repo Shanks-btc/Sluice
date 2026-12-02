@@ -129,19 +129,30 @@ describe("Docs: the README's sections", () => {
   const webSource = (path: string) => read(`apps/web/src/${path}`);
 
   it("opens with the title, the banner, one line, the idea word for word, the links and the first picture", () => {
-    const blocks = README.split("\n## Contents")[0]!.trim().split("\n\n");
-    expect(blocks).to.have.length(6);
+    const VIDEO = "https://www.youtube.com/watch?v=zvELVn8rNxU";
+    const blocks = README.split("\n## For judges")[0]!.trim().split("\n\n");
+    expect(blocks).to.have.length(8);
     expect(blocks[0]).to.equal("# Sluice");
     expect(blocks[1]).to.match(/^!\[[^\]]+\]\(docs\/images\/banner\.png\)$/);
     expect(blocks[2]).to.equal(`${(JSON.parse(read("package.json")) as { description: string }).description}.`);
     expect(blocks[3], "the founder's description, unchanged").to.equal(FOUNDER_DESCRIPTION);
     for (const link of ["https://sluice-psi.vercel.app", "https://sluice-facilitator.vercel.app/health", "https://sluice-tools.vercel.app/health", "https://github.com/Shanks-btc/Sluice"]) expect(blocks[4]).to.contain(`(${link})`);
-    expect(blocks[4]).to.match(/Demo video: (coming soon|\[[^\]]+\]\(https:)/);
-    expect(blocks[5]).to.match(/^!\[[^\]]+\]\(docs\/images\/hero\.png\)$/);
+    // The demo video exists, so the words that said it was coming are now its link, and nothing else on the line changed.
+    expect(blocks[4]).to.match(/ · \[Demo video\]\(https:\/\/www\.youtube\.com\/watch\?v=zvELVn8rNxU\)$/);
+    expect(blocks[5], "the line that says to watch the demo, right under the links").to.equal(`**Watch the demo:** [Sluice demo on YouTube](${VIDEO})`);
+    expect(blocks[6]).to.match(/^!\[[^\]]+\]\(docs\/images\/hero\.png\)$/);
+    expect(blocks[7], "the thumbnail that leads to the video, above the box for judges").to.equal(`[![Watch the Sluice demo on YouTube](docs/images/video-thumbnail.png)](${VIDEO})`);
+    // The box for judges: each row has somewhere to go that exists.
+    const judges = section(README, "For judges");
+    const asked = [...judges.matchAll(/^\| ([^|]+?) \| ([^|]+) \|$/gm)].filter((m) => m[1] !== "What you want" && !/^-+$/.test(m[1] as string));
+    expect(asked.map((m) => m[1])).to.deep.equal(["Live app", "Demo video", "Proof", "Re-check it yourself", "Limits and risks", "Prior work"]);
+    for (const needle of ["(https://sluice-psi.vercel.app)", `(${VIDEO})`, "(https://sluice-psi.vercel.app/evidence)", "(docs/EVIDENCE.md)", "`pnpm evidence:check`", "needs no keys", "(SECURITY.md)", "(https://sluice-psi.vercel.app/security)", "(docs/PRIOR-WORK.md)"]) expect(judges, needle).to.contain(needle);
+    for (const target of [...judges.matchAll(/\]\(([^)\s]+)\)/g)].map((m) => m[1] as string).filter((t) => !/^https?:/.test(t))) expect(existsSync(join(root, target)), target).to.equal(true);
   });
 
   it("has exactly the required sections, in order", () => {
     expect(headings).to.deep.equal([
+      "For judges",
       "Contents",
       "Try it in 2 minutes",
       "The problem",
@@ -163,7 +174,8 @@ describe("Docs: the README's sections", () => {
 
   it("lists every section in the contents, with links that point at real headings", () => {
     const links = [...section(README, "Contents").matchAll(/^- \[([^\]]+)\]\(#([^)]+)\)$/gm)].map((m) => [m[1], m[2]]);
-    expect(links.map((l) => l[0])).to.deep.equal(headings.slice(1));
+    expect(links.map((l) => l[0])).to.deep.equal(headings.filter((h) => h !== "Contents"));
+    expect(links[0]![0], "the box for judges comes first, where its section is").to.equal("For judges");
     for (const [name, anchor] of links) expect(anchor, name).to.equal(slug(name as string));
     for (const [name, anchor] of links) {
       expect(headings.map(slug), `${name} -> #${anchor}`).to.include(anchor);
@@ -186,6 +198,12 @@ describe("Docs: the README's sections", () => {
 
   it("states three problems", () => {
     expect(section(README, "The problem").split("\n").filter((l) => l.startsWith("- "))).to.have.length(3);
+    // Two lines after them say who it is for, from facts the README states elsewhere.
+    const who = section(README, "The problem").trim().split("\n\n").slice(-2) as [string, string];
+    expect(who[0]).to.match(/^\*\*MCP builders\*\* get a paywall/).and.to.contain("a price in QUSDC").and.to.contain("a payee").and.to.contain("withdraw");
+    expect(who[1]).to.match(/^\*\*Agent owners\*\* keep control/).and.to.contain("a budget").and.to.contain("a cap per call").and.to.contain("an expiry").and.to.contain("a tool list").and.to.contain("revoke");
+    expect(section(README, "What Sluice does")).to.contain("withdraw your earnings anytime");
+    expect(section(README, "What the server does, and what it never does")).to.contain("Revoking takes effect at once");
   });
 
   it("states four principles, each with a sentence the web app itself shows", () => {
@@ -201,6 +219,15 @@ describe("Docs: the README's sections", () => {
     expect(steps.map((m) => Number(m[1]))).to.deep.equal([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(steps.map((m) => m[2])).to.deep.equal(["Fund", "Authorise", "Price", "Ask", "Sign", "Retry", "Check", "Run", "Settle", "Leave"]);
     expect(subsection(README, "One paid call")).to.contain("A call writes nothing to the evidence file.");
+    // The agent wallet, in two parts, follows the steps and comes before the architecture, in under eight lines, from facts the code holds.
+    const wallet = subsection(README, "The agent wallet, in two parts");
+    expect(README.indexOf("### One paid call")).to.be.lessThan(README.indexOf("### The agent wallet, in two parts"));
+    expect(README.indexOf("### The agent wallet, in two parts")).to.be.lessThan(README.indexOf("\n## Architecture"));
+    expect(wallet.split("\n").filter((l) => l.trim() !== "").length).to.be.lessThan(8);
+    for (const needle of ["`balance`", "`deposit_instructions`", "`price_check`", "`pay_history`", "`budget_status`", "It cannot sign.", "`sluice-intent`", "the budget, the cap per call, the expiry and the tool list that the owner set", "MCP-compatible wallet in the idea statement"]) expect(wallet, needle).to.contain(needle);
+    for (const tool of ["balance", "deposit_instructions", "price_check", "pay_history", "budget_status"]) expect(read("packages/wallet-mcp/src/server.ts"), tool).to.contain(`"${tool}",`);
+    for (const file of ["packages/proxy/src/proxy.ts", "packages/wallet-mcp/src/server.ts"]) expect(read(file), file).to.contain("the owner's own address");
+    expect(wallet).to.contain("Both refuse to start with the owner's own address as the key.");
   });
 
   it("has a layer table whose every location exists", () => {
@@ -248,6 +275,13 @@ describe("Docs: the README's sections", () => {
     const deployed = evidenceRows.find((r) => r.network === "mainnet" && r.event === "Deployed")!;
     expect(body).to.contain(deployed.contract).and.to.contain(`block ${deployed.block}`);
     expect(body).to.contain((JSON.parse(read(VAULT_RECORD_PATH)) as { vault: string }).vault);
+    // Below the table, a link to each address on the explorer, in the explorer's own address form (the web app's form).
+    const vault = (JSON.parse(read(VAULT_RECORD_PATH)) as { vault: string }).vault;
+    const explorer = body.split("\n").find((l) => l.startsWith("Explorer pages: "))!;
+    for (const [name, address] of [["PaymentRouter", deployed.contract], ["AgentVault", vault], ["QUSDC", "0x3F43DA82eC9A4f5285F10FaF1F26EcA7319E5DA5"]] as const) {
+      expect(explorer, name).to.contain(`[${name}](https://mainnet.qie.digital/address/${address})`);
+    }
+    expect(body.indexOf("| QIE Wallet |")).to.be.lessThan(body.indexOf("Explorer pages: "));
   });
 
   it("puts the QUSDC burn power and the missing outside review in the safety table, each with both places to read more", () => {
@@ -256,6 +290,11 @@ describe("Docs: the README's sections", () => {
     for (const row of rows) expect(row).to.contain("(SECURITY.md").and.to.contain("(https://sluice-psi.vercel.app/security)");
     const security = read("SECURITY.md");
     for (const needle of ["0xdC20F1fee9e03184ddabcCe96F01E3c570E43D45", "0xe1acec6312eb701D4A14De700CCec8DeE17a8D28", "No outside security review has been done.", "burn(address,uint256)", "/security"]) expect(security, needle).to.contain(needle);
+    // The demo video is in the header, and the issue form the repository has is named as the way to report what did not work.
+    expect(security).to.contain("- A walkthrough of the product: [demo video](https://www.youtube.com/watch?v=zvELVn8rNxU).");
+    expect(security).to.contain("**Reporting a fault:** the repository has an issue form, [I tried Sluice](.github/ISSUE_TEMPLATE/i-tried-sluice.yml), for what did not work. Its reports are public, as the form says.");
+    expect(read(".github/ISSUE_TEMPLATE/i-tried-sluice.yml")).to.contain("name: I tried Sluice").and.to.contain("to be public in this repository's issues");
+    expect(security.split("## Report a fault")[1]).to.contain("Open an issue in the repository.");
   });
 
   it("gives every latest result in the results table, none left open", () => {
@@ -373,6 +412,17 @@ describe("Docs: the status table and the evidence agree", () => {
     expect(Number(said?.[1]), "the count of the project's own rows").to.equal(own);
     expect(body).to.contain(`The list is at version ${list.version} and holds ${list.wallets.length} wallets`);
     expect(body).to.not.contain("The list is empty");
+    // The note on the counts gives the file's own number of paid-call rows and the summary's number of events, as the paragraph above it
+    // does, and names the events with no row. The line under the call of 2026-11-30 names its source.
+    const paidRows = evidenceRows.filter((r) => r.network === "mainnet" && (r.claim ?? "").startsWith("paid-call-settlement")).length;
+    const events = /found (\d+) settlement events/.exec(body)![1];
+    const note = body.split("\n").find((l) => l.startsWith("**Note on the counts.**"))!;
+    expect(note).to.contain(`The summary found ${events} settlement events and the file holds ${paidRows} \`paid-call-settlement\` rows`);
+    expect(note).to.contain("12119315").and.to.contain("12119319").and.to.contain("2026-11-23");
+    expect(body.indexOf("`pnpm evidence:summary`, run on")).to.be.lessThan(body.indexOf("**Note on the counts.**"));
+    const source = body.split("\n").find((l) => l.startsWith("The explorer's page for [that transaction]("))!;
+    expect(source).to.contain("(https://mainnet.qie.digital/tx/0x084cb6fc8ae736edaca183bdbaa1917335e4de63b0d67ab5950229efb83b6873)").and.to.contain("block 12282250").and.to.contain("The file records the settlement, not which server handled it.");
+    expect(body.indexOf("**The call of 2026-11-30**")).to.be.lessThan(body.indexOf("The explorer's page for [that transaction]("));
     // The row of the status table says whose the rows are too: all of them, only while that is so.
     const row = rows!.find((r) => r.surface.startsWith("Mainnet evidence: "))!;
     const all = own === mainnetRows && own > 0;
@@ -573,6 +623,36 @@ describe("Docs: commands, variables and layout are real", () => {
   it("every pnpm command in the README is a script in package.json or a pnpm built-in", () => {
     const commands = [...README.matchAll(/^pnpm ([\w:-]+)/gm)].map((m) => m[1] as string);
     expect(commands.length).to.be.greaterThan(6);
+    // The verified run order: two sequences joined with &&, run on a stated day with stated versions, and the pnpm of those versions is the
+    // one the repository pins. The first is the sequence of "Try it in 2 minutes". The second is the Quick start's, less `pnpm test`, which
+    // failed in a clean copy on a folder that .gitignore leaves out and that docs/LAYOUT.md lists; both files still say so.
+    const run = section(README, "Quick start").split("\n").find((l) => l.startsWith("**Verified run order**"));
+    expect(run, "the Quick start gives its verified run order").to.not.equal(undefined);
+    // The sequences are the backticked runs joined with &&. The line also names `pnpm test` twice, to say why it is left out.
+    const sequences = [...run!.matchAll(/`(pnpm [^`]+)`/g)].map((m) => m[1] as string).filter((s) => s.includes(" && "));
+    expect(sequences).to.have.length(2);
+    expect(sequences[0]).to.equal(section(README, "Try it in 2 minutes").split("\n").find((l) => l.startsWith("pnpm install; "))!.split("; ").join(" && "));
+    const quick = commands.slice(commands.indexOf("install", 1), commands.indexOf("install", 1) + 8);
+    expect(quick).to.deep.equal(["install", "compile", "build", "typecheck", "lint", "test", "web:build", "web:start"]);
+    expect(sequences[1]).to.equal(quick.filter((c) => c !== "test").map((c) => `pnpm ${c}`).join(" && "));
+    expect(run).to.contain("which leaves out `pnpm test`").and.to.contain("every path in docs/LAYOUT.md exists").and.to.contain("`design/reference/` is in `.gitignore`");
+    expect(read(".gitignore")).to.match(/^design\/reference\/\r?$/m);
+    expect(read("docs/LAYOUT.md")).to.contain("  reference/");
+    for (const step of sequences.flatMap((s) => s.split(" && "))) expect(builtin.has(step.split(" ")[1]!) || step.split(" ")[1]! in pkg.scripts, step).to.equal(true);
+    expect(run).to.match(/run on \d{4}-\d{2}-\d{2} in a clean copy of the repository/).and.to.match(/Node v\d+\.\d+\.\d+/);
+    expect(run).to.contain(`pnpm ${(JSON.parse(read("package.json")) as { packageManager: string }).packageManager.replace("pnpm@", "")}`);
+    // The second line is the whole Quick start with `pnpm test` in it, run again after the three test fixes (decisions 452 to 454): it comes
+    // after the first, names the folder the copy was in, and states the count of the unit tests, which the tests below hold to the real one.
+    const lines = section(README, "Quick start").split("\n");
+    const again = lines.find((l) => l.startsWith("**Verified run order, again**"));
+    expect(again, "the Quick start gives its run order again").to.not.equal(undefined);
+    expect(lines.indexOf(again!)).to.be.greaterThan(lines.indexOf(run!));
+    const whole = [...again!.matchAll(/`(pnpm [^`]+)`/g)].map((m) => m[1] as string).filter((s) => s.includes(" && "));
+    expect(whole).to.deep.equal([quick.map((c) => `pnpm ${c}`).join(" && ")]);
+    expect(again).to.match(/run on \d{4}-\d{2}-\d{2} in a clean copy of the repository, in a folder named `claude-test`/).and.to.match(/Node v\d+\.\d+\.\d+/);
+    expect(again).to.contain(`pnpm ${(JSON.parse(read("package.json")) as { packageManager: string }).packageManager.replace("pnpm@", "")}`);
+    const unitTests = /`pnpm test` runs \*\*(\d+)\*\* tests/.exec(section(README, "Safety and tests"))?.[1];
+    expect(again).to.contain(`All ${unitTests} unit tests passed`);
     for (const command of commands) {
       expect(builtin.has(command) || command in pkg.scripts, `pnpm ${command}`).to.equal(true);
     }
@@ -699,9 +779,22 @@ describe("Docs: commands, variables and layout are real", () => {
   describe("repository layout, file by file", () => {
     const listed = listedIn(read("docs/LAYOUT.md"));
 
-    it("every path in the layout exists", () => {
+    // A path that .gitignore leaves out is not in a fresh clone, so a clone cannot be asked to have it. The one such path in the layout is
+    // design/reference/: a screenshot of another company's website that the project only sampled colours from, and does not publish. Every
+    // other path stays strict. Only a whole path in .gitignore excuses a path (a folder ending in "/", or one file), so a pattern with a
+    // wildcard excuses nothing, and the check still needs most of the listed paths to be really there.
+    const leftOutOfClone = read(".gitignore")
+      .split(/\r?\n/)
+      .map((line) => line.trim().replace(/^\//, ""))
+      .filter((line) => line !== "" && !line.startsWith("#") && !line.startsWith("!") && !/[*?[\]]/.test(line));
+    const excused = (path: string) => leftOutOfClone.some((entry) => (entry.endsWith("/") ? path.startsWith(entry) : path === entry));
+
+    it("every path in the layout exists, except one that .gitignore leaves out of a clone", () => {
       expect(listed.size).to.be.greaterThan(40);
-      for (const path of listed) expect(existsSync(join(root, path)), path).to.equal(true);
+      const missing = [...listed].filter((path) => !existsSync(join(root, path)));
+      expect(missing.filter((path) => !excused(path)), "paths in docs/LAYOUT.md that are missing and are not in .gitignore").to.deep.equal([]);
+      expect(missing.length, "the paths that .gitignore excuses stay few").to.be.at.most(3);
+      expect(listed.size - missing.length, "the listed paths that are really there").to.be.greaterThan(40);
     });
 
     it("every source file in the repository is in the layout", () => {
@@ -727,13 +820,23 @@ describe("Docs: the pictures and links of the README and the pages beside it are
 
   it("every picture the README shows exists, is a PNG of a sensible size, and has words for those who cannot see it", () => {
     const images = [...README.matchAll(/!\[([^\]]*)\]\(([^)\s]+)\)|<img [^>]*alt="([^"]*)"[^>]*src="([^"]+)"/g)].map((m) => ({ alt: (m[1] ?? m[3]) as string, src: (m[2] ?? m[4]) as string }));
-    expect(images.map((i) => i.src)).to.deep.equal(["banner", "hero", "demo", "builder", "wallet", "evidence", "status"].map((n) => `docs/images/${n}.png`));
+    expect(images.map((i) => i.src)).to.deep.equal(["banner", "hero", "video-thumbnail", "demo", "builder", "wallet", "evidence", "status"].map((n) => `docs/images/${n}.png`));
     for (const image of images) {
       expect(image.alt.length, image.src).to.be.greaterThan(10);
       expect(existsSync(join(root, image.src)), image.src).to.equal(true);
       const bytes = readFileSync(join(root, image.src));
       expect(bytes.subarray(1, 4).toString(), image.src).to.equal("PNG");
       expect(bytes.length, image.src).to.be.within(5_000, 1_500_000);
+    }
+    // The demo video's address is the one given, in the README's links line, its watch line, its thumbnail and its box for judges; the
+    // same address is in the pages beside it and the web app's copy; and no page says the video is still to come.
+    const video = "https://www.youtube.com/watch?v=zvELVn8rNxU";
+    expect(README.split(video).length - 1, "four places in the README").to.equal(4);
+    expect([...README.matchAll(/https?:\/\/(?:www\.)?(?:youtube\.com|youtu\.be)[^\s)]*/g)].map((m) => m[0])).to.deep.equal([video, video, video, video]);
+    for (const file of ["SECURITY.md", "docs/GOING-LIVE.md", "apps/web/src/content/copy.ts"]) expect(read(file), file).to.contain(video);
+    for (const page of [...pages, "docs/EVIDENCE.md", "docs/RISKS.md", "docs/HOSTED-PAID-CALL.md", "apps/web/src/content/copy.ts"]) {
+      if (!existsSync(join(root, page))) continue;
+      expect(read(page), page).to.not.match(/demo video[^.\n]{0,40}(coming soon|not yet|is missing|to come)/i);
     }
   });
 
